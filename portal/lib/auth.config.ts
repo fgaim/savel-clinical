@@ -1,13 +1,15 @@
 import type { NextAuthConfig } from 'next-auth';
 import { config } from '@/lib/config';
 
-// Dedicated cookie names so Savel Clinical never collides with Savel Core or Erena on localhost.
+// erena's own cookie names. Auth.js defaults (authjs.*) are shared by every Auth.js app on the
+// same host, so on localhost signing in to another app (Savel) overwrote erena's session.
 const secure = config.appUrl().startsWith('https://');
 const cookie = (name: string, prefix: '__Secure-' | '__Host-' = '__Secure-', httpOnly = true) => ({
-  name: `${secure ? prefix : ''}savel-clinical.${name}`,
+  name: `${secure ? prefix : ''}erena.${name}`,
   options: { httpOnly, sameSite: 'lax' as const, path: '/', secure },
 });
 
+/** Edge-safe part of the auth config (used by proxy.ts). Providers live in lib/auth.ts. */
 export const authConfig = {
   pages: { signIn: '/login', error: '/login' },
   session: { strategy: 'jwt', maxAge: 7 * 24 * 60 * 60 },

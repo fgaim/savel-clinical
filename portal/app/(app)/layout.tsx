@@ -1,31 +1,19 @@
-import { hasRole, requireAuth } from '@/lib/require-auth';
-import { signOut } from '@/lib/auth';
+import { currentDatePrefs, requireAuth, hasRole } from '@/lib/require-auth';
 import { shellState } from '@/lib/shell';
 import { AppShell } from '@/components/layout/sidebar';
+import { logout } from '@/app/actions';
+import { DatePrefsProvider } from '@/components/when';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const user = await requireAuth('CLINICIAN');
-  const s = await shellState();
-
-  async function handleSignOut() {
-    'use server';
-    await signOut({ redirectTo: '/login' });
-  }
-
+  const user = await requireAuth();
+  const [s, prefs] = await Promise.all([shellState(user.id), currentDatePrefs()]);
   return (
-    <AppShell
-      user={{ name: user.name, email: user.email, role: user.role }}
-      isAdmin={hasRole(user.role, 'ADMIN')}
-      area="app"
-      counts={s.counts}
-      initialCollapsed={s.collapsed}
-      initialFolded={s.folded}
-      version={s.version}
-      logout={handleSignOut}
-    >
+    <DatePrefsProvider prefs={prefs}>
+    <AppShell user={{ name: user.name, email: user.email, role: user.role, image: user.image }} isAdmin={hasRole(user.role, 'ADMIN')} area="app" counts={s.counts} initialCollapsed={s.collapsed} initialFolded={s.folded} version={s.version} logout={logout}>
       {children}
     </AppShell>
+    </DatePrefsProvider>
   );
 }

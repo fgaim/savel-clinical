@@ -1,0 +1,225 @@
+/* TipTap editor content styles, from Savel's notebook editor (E207). Height and padding are set
+   per editor (MarkdownEditor's minHeight); links use erena's link colour. */
+
+.tiptap-editor {
+  outline: none;
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  color: var(--foreground);
+}
+
+/* Headings */
+.tiptap-editor h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-top: 1.5rem;
+  margin-bottom: 1rem;
+  color: var(--foreground);
+}
+
+.tiptap-editor h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--foreground);
+}
+
+.tiptap-editor h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+  color: var(--foreground);
+}
+
+/* Paragraphs */
+.tiptap-editor p {
+  margin-bottom: 1rem;
+}
+
+.tiptap-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--muted-foreground);
+  pointer-events: none;
+  height: 0;
+}
+
+/* Links */
+.tiptap-editor a {
+  color: var(--flag-blue);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Bold / Italic / Strike / Underline */
+.tiptap-editor strong { font-weight: 600; }
+.tiptap-editor em { font-style: italic; }
+.tiptap-editor s { text-decoration: line-through; color: var(--muted-foreground); }
+.tiptap-editor u { text-decoration: underline; }
+
+/* Highlight */
+.tiptap-editor mark {
+  background-color: rgb(250 204 21 / 0.3);
+  border-radius: 0.125rem;
+  padding: 0.125rem 0.25rem;
+}
+
+/* Lists */
+.tiptap-editor ul {
+  list-style-type: disc;
+  margin-left: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.tiptap-editor ol {
+  list-style-type: decimal;
+  margin-left: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.tiptap-editor li {
+  margin-bottom: 0.25rem;
+}
+
+.tiptap-editor li p {
+  margin-bottom: 0.25rem;
+}
+
+/* Task lists */
+.tiptap-editor ul[data-type="taskList"] {
+  list-style: none;
+  margin-left: 0;
+  padding: 0;
+}
+
+.tiptap-editor ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.tiptap-editor ul[data-type="taskList"] li > label {
+  flex-shrink: 0;
+  margin-top: 0.25rem;
+}
+
+.tiptap-editor ul[data-type="taskList"] li > label input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 0.25rem;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.tiptap-editor ul[data-type="taskList"] li > div {
+  flex: 1;
+}
+
+.tiptap-editor ul[data-type="taskList"] li[data-checked="true"] > div {
+  text-decoration: line-through;
+  color: var(--muted-foreground);
+}
+
+/* Blockquote */
+.tiptap-editor blockquote {
+  border-left: 4px solid var(--primary);
+  padding-left: 1rem;
+  font-style: italic;
+  margin: 1rem 0;
+  color: var(--muted-foreground);
+}
+
+.tiptap-editor blockquote p {
+  margin-bottom: 0.5rem;
+}
+
+/* Code (inline) */
+.tiptap-editor code {
+  background: var(--muted);
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* Code blocks */
+.tiptap-editor pre {
+  background: var(--muted);
+  color: var(--foreground);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  margin: 1rem 0;
+  overflow-x: auto;
+}
+
+.tiptap-editor pre code {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  font-size: 0.875rem;
+  color: inherit;
+}
+
+/* Tables */
+.tiptap-editor table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1rem 0;
+  overflow: hidden;
+}
+
+.tiptap-editor th,
+.tiptap-editor td {
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  min-width: 80px;
+}
+
+.tiptap-editor th {
+  background: var(--muted);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.tiptap-editor td {
+  font-size: 0.875rem;
+}
+
+/* Selected table cell */
+.tiptap-editor .selectedCell {
+  background: rgb(var(--primary-rgb, 59 130 246) / 0.1);
+}
+
+/* Horizontal rule */
+.tiptap-editor hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1.5rem 0;
+}
+
+/* Gapcursor */
+.tiptap-editor .ProseMirror-gapcursor::after {
+  border-top: 1px solid var(--foreground);
+}
+
+/* Selection highlight */
+.tiptap-editor ::selection {
+  background: rgb(var(--primary-rgb, 59 130 246) / 0.2);
+}
+
+/* Search and Replace highlights */
+.tiptap-editor .search-result {
+  background-color: rgb(250 204 21 / 0.4);
+  border-radius: 2px;
+}
+
+.tiptap-editor .search-result-current {
+  background-color: rgb(251 146 60 / 0.6);
+  box-shadow: 0 0 0 2px rgb(251 146 60 / 0.4);
+}

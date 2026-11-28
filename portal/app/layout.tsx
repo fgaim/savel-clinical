@@ -5,10 +5,12 @@ import { Providers } from '@/app/providers';
 import { TZ_COOKIE } from '@/lib/datetime';
 import './globals.css';
 
+// Same face as Savel; self-hosted by next/font, so the CSP is unaffected.
 const sans = Plus_Jakarta_Sans({ subsets: ['latin'], display: 'swap', variable: '--font-jakarta' });
 
+// Private workspace: no description, and nothing is indexed (see also app/robots.ts and proxy.ts).
 export const metadata: Metadata = {
-  title: { default: 'Savel Clinical', template: '%s · Savel Clinical' },
+  title: { default: 'erena.fyi', template: '%s · erena.fyi' },
   robots: { index: false, follow: false },
 };
 
@@ -17,12 +19,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" suppressHydrationWarning className={sans.variable}>
       <head>
-        <script
-          nonce={nonce}
-          dangerouslySetInnerHTML={{
-            __html: `try{var z=encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);if(z&&document.cookie.indexOf('${TZ_COOKIE}='+z)<0)document.cookie='${TZ_COOKIE}='+z+';path=/;max-age=31536000;samesite=lax'}catch(e){}`,
-          }}
-        />
+        {/* The browser's timezone, so dates render in it on the server when the reader has not chosen one. */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: `try{var z=encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);if(z&&document.cookie.indexOf('${TZ_COOKIE}='+z)<0)document.cookie='${TZ_COOKIE}='+z+';path=/;max-age=31536000;samesite=lax'}catch(e){}` }} />
       </head>
       <body className="min-h-screen font-sans">
         <Providers nonce={nonce}>{children}</Providers>

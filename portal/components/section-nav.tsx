@@ -5,12 +5,15 @@ import { usePathname } from 'next/navigation';
 
 export type SectionNavItem = { href: string; label: string; icon: React.ReactNode };
 
-/** Sub-page rail (ported from erena.fyi / savel-core). */
+/**
+ * Sub-page rail (Savel's settings nav): a sticky column on desktop, a scrollable chip row on
+ * narrow screens. Each entry is its own route, so a section is linkable and the page stays short.
+ */
 export function SectionNav({ items, label }: { items: SectionNavItem[]; label: string }) {
   const pathname = usePathname();
   return (
     <nav aria-label={label} className="lg:w-56 lg:shrink-0">
-      <ul className="flex gap-1 overflow-x-auto pb-2 lg:sticky lg:top-14 lg:flex-col lg:overflow-visible lg:pb-0">
+      <ul className="flex gap-1 overflow-x-auto pb-2 lg:sticky lg:top-6 lg:flex-col lg:overflow-visible lg:pb-0">
         {items.map((i) => {
           const on = pathname === i.href || pathname.startsWith(`${i.href}/`);
           return (
@@ -31,6 +34,7 @@ export function SectionNav({ items, label }: { items: SectionNavItem[]; label: s
   );
 }
 
+/** Shared chrome for an area made of sub-pages: title row, rail, content. */
 export function SectionShell({ title, subtitle, icon, items, label, children }: { title: string; subtitle?: string; icon?: React.ReactNode; items: SectionNavItem[]; label: string; children: React.ReactNode }) {
   return (
     <div>

@@ -1,43 +1,37 @@
-import 'dotenv/config';
+/** Safe to re-run on every container start: upserts only. */
 import bcrypt from 'bcryptjs';
-import { prisma } from '@/lib/prisma';
-import { seedKnowledgeBase, seedSyntheticCohortIfEmpty } from '@/clinical/db-sync';
+import { prisma } from '../lib/prisma';
+import { syncSources } from '../lib/sources';
+import { importArticles } from '../lib/articles';
+import { fillPostHandles } from '../lib/pipeline/ingest';
 
 async function main() {
-  const adminEmail = (process.env.CLINICAL_ADMIN_EMAIL ?? 'admin@clinical.savel.ai').trim().toLowerCase();
-  const adminPassword = process.env.CLINICAL_ADMIN_PASSWORD ?? 'clinical1234';
-  const adminName = process.env.CLINICAL_ADMIN_NAME ?? 'Admin';
+  const n = await syncSources();
+  console.log(`seed: ${n} sources synced`);
 
-  const existingAdmin = await prisma.user.findUnique({ where: { email: adminEmail } });
-  if (!existingAdmin) {
-    const hash = await bcrypt.hash(adminPassword, 10);
-    await prisma.user.create({
-      data: { email: adminEmail, name: adminName, passwordHash: hash, role: 'ADMIN', status: 'ACTIVE' },
-    });
-    console.log(`Seeded admin user: ${adminEmail}`);
+  const art = await importArticles();
+  console.log(`seed: articles ${art.created} new, ${art.updated} updated, ${art.kept} kept as edited here, ${art.failed} not readable, ${art.figures} figures added or updated`);
+
+  const handles = await fillPostHandles();
+  if (handles) console.log(`seed: author handles filled in from post links: ${handles}`);
+
+  const email = process.env.ERENA_ADMIN_EMAIL?.toLowerCase();
+  const password = process.env.ERENA_ADMIN_PASSWORD;
+  if (email && password) {
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (!existing) {
+      await prisma.user.create({
+        data: { email, name: process.env.ERENA_ADMIN_NAME ?? 'Admin', role: 'ADMIN', passwordHash: await bcrypt.hash(password, 12) },
+      });
+      console.log(`seed: admin ${email} created`);
+    }
+  } else {
+    console.log('seed: ERENA_ADMIN_EMAIL / ERENA_ADMIN_PASSWORD not set; no admin created');
   }
-
-  // Demo clinician account for walkthroughs
-  const clinicianEmail = 'clinician@clinical.savel.ai';
-  const existingClinician = await prisma.user.findUnique({ where: { email: clinicianEmail } });
-  if (!existingClinician) {
-    const hash = await bcrypt.hash('clinician1234', 10);
-    await prisma.user.create({
-      data: { email: clinicianEmail, name: 'Dr. Astrid Lindholm (Demo)', passwordHash: hash, role: 'CLINICIAN', status: 'ACTIVE' },
-    });
-    console.log(`Seeded demo clinician: ${clinicianEmail}`);
-  }
-
-  await seedKnowledgeBase();
-  console.log('Seeded public clinical knowledge base (EULAR, EMA SmPC, PubMed).');
-
-  const cohort = await seedSyntheticCohortIfEmpty(200);
-  console.log(`Synthetic RA cohort ready (${cohort.count} patients, newly seeded: ${cohort.seeded}).`);
 }
 
-main()
-  .catch((e) => {
-    console.error('Seed failed:', e);
-    process.exit(1);
-  })
-  .finally(() => prisma.$disconnect());
+main().then(() => prisma.$disconnect()).catch(async (e) => {
+  console.error(e);
+  await prisma.$disconnect();
+  process.exit(1);
+});

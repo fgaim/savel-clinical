@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* Multi-theme dark mode, ported from savel-core: any dark-family theme class on <html>
+ * activates dark: utilities. Must list every theme with family 'dark' in lib/themes.ts. */
 @custom-variant dark (:is(.theme-dark, .theme-darker, .theme-solarized, .theme-green) &);
 
 @theme {
@@ -26,19 +28,28 @@
   --color-page-surface:         var(--page-surface);
   --color-brand:                var(--brand);
 
-  --font-sans: var(--font-jakarta), system-ui, sans-serif;
-  --font-serif: "Noto Serif", Charter, Georgia, serif;
+  --font-sans: var(--font-jakarta), "Noto Sans Ethiopic", system-ui, sans-serif;
+  /* Brief pages read like the PDF; Ge'ez script falls back to the Ethiopic faces. */
+  --font-serif: "Noto Serif", Charter, Georgia, "Noto Serif Ethiopic", "Noto Sans Ethiopic", serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   --radius: 0.5rem;
 }
 
 @layer base {
+  /* Grid and flex children default to min-width: auto, so one long unbreakable line (a URL, a
+   * truncated title) widens its column past the screen on phones. Let them shrink instead. */
   .grid > * { min-width: 0; }
-
+  /* erena's own colors, from the Eritrean flag. The same in every theme: themes restyle
+   * the interface, not the mark. */
   :root {
-    --brand: rgb(15 118 110);
+    --flag-green: rgb(18 173 43);
+    --flag-blue:  rgb(65 137 221);
+    --flag-red:   rgb(234 4 55);
+    --flag-gold:  rgb(255 199 38);
+    --brand:      var(--flag-green);
   }
 
+  /* Blue and Red share Light's neutrals (listed so a theme preview inside a dark page gets them too). */
   :root, .theme-light, .theme-blue, .theme-red {
     --background: rgb(255 255 255);
     --foreground: rgb(15 23 42);
@@ -46,7 +57,7 @@
     --card-foreground: rgb(15 23 42);
     --popover: rgb(255 255 255);
     --popover-foreground: rgb(15 23 42);
-    --primary: rgb(15 118 110);
+    --primary: rgb(21 128 61);
     --primary-foreground: rgb(255 255 255);
     --secondary: rgb(241 245 249);
     --secondary-foreground: rgb(15 23 42);
@@ -58,52 +69,23 @@
     --destructive-foreground: rgb(255 255 255);
     --border: rgb(226 232 240);
     --input: rgb(226 232 240);
-    --ring: rgb(15 118 110);
+    --ring: rgb(21 128 61);
   }
 
-  .theme-blue {
-    --primary: rgb(23 96 184);
-    --accent: rgb(15 118 110);
-    --ring: rgb(23 96 184);
-  }
-
-  .theme-red {
-    --primary: rgb(196 14 48);
-    --accent: rgb(23 96 184);
-    --destructive: rgb(140 20 30);
-    --ring: rgb(196 14 48);
-  }
-
-  .theme-paper {
-    --background: rgb(250 246 238);
-    --foreground: rgb(41 34 25);
-    --card: rgb(255 253 248);
-    --card-foreground: rgb(41 34 25);
-    --popover: rgb(255 253 248);
-    --popover-foreground: rgb(41 34 25);
-    --primary: rgb(15 118 110);
-    --primary-foreground: rgb(255 255 255);
-    --secondary: rgb(240 233 219);
-    --secondary-foreground: rgb(41 34 25);
-    --muted: rgb(240 233 219);
-    --muted-foreground: rgb(105 92 74);
-    --accent: rgb(30 90 170);
-    --accent-foreground: rgb(255 255 255);
-    --destructive: rgb(185 28 28);
-    --destructive-foreground: rgb(255 255 255);
-    --border: rgb(222 211 191);
-    --input: rgb(222 211 191);
-    --ring: rgb(15 118 110);
-  }
-
+  /* Dark themes share the default theme's mint: bright enough for text (about 10:1), calm enough
+   * as a filled button. Destructive is a light red with dark text, as primary is: the deep red of
+   * the light themes falls to about 3:1 as text on dark. */
   .theme-dark, .theme-darker, .theme-solarized, .theme-green {
     --destructive: rgb(248 113 113);
     --destructive-foreground: rgb(40 8 8);
-    --primary: rgb(45 212 191);
-    --primary-foreground: rgb(4 47 46);
+  }
+
+  .theme-dark, .theme-darker, .theme-solarized {
+    --primary: rgb(102 204 136);
+    --primary-foreground: rgb(0 24 12);
     --accent: rgb(96 165 250);
     --accent-foreground: rgb(15 23 42);
-    --ring: rgb(45 212 191);
+    --ring: rgb(102 204 136);
   }
 
   .theme-dark {
@@ -117,6 +99,7 @@
     --secondary-foreground: rgb(248 250 252);
     --muted: rgb(30 41 59);
     --muted-foreground: rgb(148 163 184);
+    /* A step lighter than muted, so panel and field edges show on cards. */
     --border: rgb(44 58 82);
     --input: rgb(51 65 85);
   }
@@ -151,6 +134,8 @@
     --input: rgb(21 82 97);
   }
 
+  /* Default: deep green surfaces with a mint primary and sky-blue accent (the flag's
+   * green and blue, tuned for long reading on dark). */
   .theme-green {
     --background: rgb(0 24 12);
     --foreground: rgb(226 241 231);
@@ -158,28 +143,82 @@
     --card-foreground: rgb(226 241 231);
     --popover: rgb(6 36 20);
     --popover-foreground: rgb(226 241 231);
+    --primary: rgb(102 204 136);
+    --primary-foreground: rgb(0 24 12);
     --secondary: rgb(16 48 28);
     --secondary-foreground: rgb(226 241 231);
     --muted: rgb(16 48 28);
     --muted-foreground: rgb(143 184 158);
+    --accent: rgb(110 170 240);
+    --accent-foreground: rgb(0 24 12);
     --border: rgb(30 68 44);
     --input: rgb(30 68 44);
+    --ring: rgb(102 204 136);
+  }
+
+  /* Light themes from the flag: Light's neutral surfaces, text and borders, with the flag color as
+   * the emphasis (primary buttons, links, selection, focus). Tinting the page itself dilutes that
+   * emphasis and tints body text. The flag's own blue and red are too light for text on white
+   * (3.6:1), so primary uses deeper shades of them (about 6:1, WCAG AA). */
+  .theme-blue {
+    --primary: rgb(23 96 184);
+    --accent: rgb(21 128 61);
+    --ring: rgb(23 96 184);
+  }
+
+  .theme-red {
+    --primary: rgb(196 14 48);
+    --accent: rgb(23 96 184);
+    /* Darker than primary, so a destructive button still reads apart from a primary one. */
+    --destructive: rgb(140 20 30);
+    --ring: rgb(196 14 48);
+  }
+
+  .theme-paper {
+    --background: rgb(250 246 238);
+    --foreground: rgb(41 34 25);
+    --card: rgb(255 253 248);
+    --card-foreground: rgb(41 34 25);
+    --popover: rgb(255 253 248);
+    --popover-foreground: rgb(41 34 25);
+    --primary: rgb(21 110 60);
+    --primary-foreground: rgb(255 255 255);
+    --secondary: rgb(240 233 219);
+    --secondary-foreground: rgb(41 34 25);
+    --muted: rgb(240 233 219);
+    --muted-foreground: rgb(105 92 74);
+    --accent: rgb(30 90 170);
+    --accent-foreground: rgb(255 255 255);
+    --destructive: rgb(185 28 28);
+    --destructive-foreground: rgb(255 255 255);
+    --border: rgb(222 211 191);
+    --input: rgb(222 211 191);
+    --ring: rgb(21 110 60);
   }
 
   :root {
     --page-surface: color-mix(in srgb, var(--muted) 40%, var(--background));
+    /* Aliases used by earlier pages, resolved per theme. */
     --panel: var(--card);
     --panel-2: var(--muted);
   }
 
   * { @apply border-border; }
+
+  /* Density, as in Savel: 15px from md up, 16px on phones (prevents iOS Safari auto-zoom on focus). */
   @media (min-width: 48rem) {
     html { font-size: 93.75%; }
     input, textarea, select { font-size: 90%; }
   }
   body { @apply bg-background text-foreground antialiased; }
+  input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 30px var(--background) inset !important;
+    -webkit-text-fill-color: var(--foreground) !important;
+  }
+  button, a, [role="button"], select, input[type="checkbox"] { touch-action: manipulation; }
 }
 
+/* Shared building blocks used across pages (kept as classes so every page themes). */
 @layer components {
   .panel { @apply rounded-xl border border-border bg-card text-card-foreground shadow-sm; }
   .muted { @apply text-muted-foreground; }
@@ -196,3 +235,38 @@
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60;
   }
 }
+
+details > summary { list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+/* A text-only summary needs a cue that it opens: a chevron that turns when open. */
+summary.disclosure { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; color: var(--muted-foreground); border-radius: 0.375rem; }
+summary.disclosure:hover { color: var(--foreground); }
+summary.disclosure::before {
+  content: ''; flex: none; width: 0.4rem; height: 0.4rem; margin-left: 0.15rem;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg); transition: transform 150ms ease;
+}
+details[open] > summary.disclosure::before { transform: rotate(45deg); }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted-foreground) 40%, transparent); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--muted-foreground) 65%, transparent); }
+
+@keyframes fade-in-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+.animate-fade-in-up { animation: fade-in-up 0.6s ease-out both; }
+
+/* Draft editor (E125): TipTap's placeholder. */
+.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--muted-foreground);
+}
+
+/* Brief pages (app/(app)/briefs/[id]): serif body like the PDF, sans headings with a flag-green rule. */
+.brief-body .prose { font-size: 0.975rem; line-height: 1.65; }
+.brief-body .prose h2 { font-family: var(--font-sans, inherit); font-size: 1.05rem; margin-top: 1.75rem; padding-bottom: 0.3rem; border-bottom: 1.5px solid var(--flag-green); }
+.brief-body .prose h3 { font-family: var(--font-sans, inherit); }
+.brief-body .prose li::marker { color: var(--flag-green); }

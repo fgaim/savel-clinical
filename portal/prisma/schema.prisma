@@ -1,5 +1,5 @@
-// Savel Clinical — Database Schema (PostgreSQL 18 via Prisma 7)
-// Research prototype — synthetic data only — not for clinical use.
+// erena.fyi - database schema (PostgreSQL via Prisma 7)
+// See docs/ARCHITECTURE.md for the pipeline these tables back.
 
 generator client {
   provider = "prisma-client"
@@ -10,11 +10,13 @@ datasource db {
   provider = "postgresql"
 }
 
-// ============== PLATFORM: USERS, RBAC & AUDIT ==============
+// ============== USERS & AUDIT ==============
 
+/// Cumulative roles; what each may do is listed in lib/roles.ts (shown in the Guide).
 enum Role {
-  CLINICIAN
-  ADMIN
+  ANALYST // monitor, capture, draft
+  EDITOR // review, approve, publish (two-person rule between editors)
+  ADMIN // the Admin Area
 }
 
 enum UserStatus {
@@ -23,81 +25,631 @@ enum UserStatus {
 }
 
 model User {
-  id           String     @id @default(cuid())
-  email        String     @unique
-  name         String?
-  passwordHash String?
-  mfaSecret    String?
-  mfaEnabled   Boolean    @default(false)
-  timezone     String?
-  dateFormat   String     @default("iso")
-  timeFormat   String     @default("24")
-  role         Role       @default(CLINICIAN)
-  status       UserStatus @default(ACTIVE)
-  lastLoginAt  DateTime?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  id                 String      @id @default(cuid())
+  email              String      @unique
+  name               String?
+  passwordHash       String?
+  mfaSecret          String? // TOTP secret, AES-GCM encrypted (lib/mfa.ts)
+  mfaEnabled         Boolean     @default(false)
+  emailBriefs        Boolean     @default(false) // opt-in: receive the daily brief by email
+  emailWeeklyBrief   Boolean     @default(false) // opt-in: receive the weekly digest by email
+  /// Secret for the unsubscribe link in brief emails: turns them off without signing in.
+  unsubscribeToken   String      @unique @default(dbgenerated("gen_random_uuid()::text"))
+  emailNotifications Boolean     @default(false) // opt-in: email for mentions and assignments
+  expertise          String[]    @default([]) // topics (lib/topics.ts) this person can speak to; used to suggest who to assign
+  timezone           String? // IANA zone for dates and times; null: the browser's (lib/datetime.ts)
+  dateFormat         String      @default("iso") // iso | eu | us
+  timeFormat         String      @default("24") // 24 | 12
+  image              String? // profile photo URL with a version (/api/users/<id>/photo?v=...); null: initials
+  photo              UserPhoto?
+  authTokens         AuthToken[]
+  role               Role        @default(ANALYST)
+  status             UserStatus  @default(ACTIVE)
+  invitedById        String?
+  lastLoginAt        DateTime?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
 
-  auditEntries      AuditLog[]
-  reviewedFlags     ClinicalFlag[]     @relation("FlagReviewedBy")
-  flagComments      FlagComment[]
-  chats             ChatConversation[]
-  preVisitSummaries PreVisitSummary[]
+  captures            Item[]             @relation("CapturedBy")
+  watchTopics         WatchTopic[]
+  apiTokens           ApiToken[]
+  reviews             Item[]             @relation("ReviewedBy")
+  auditEntries        AuditLog[]
+  comments            Comment[]
+  assignments         ItemAssignee[]     @relation("Assignee")
+  assignedByMe        ItemAssignee[]     @relation("AssignedBy")
+  notifications       Notification[]     @relation("NotificationFor")
+  notified            Notification[]     @relation("NotificationActor")
+  factChecksReviewed  FactCheck[]
+  itemVotes           ItemVote[]
+  itemBookmarks       ItemBookmark[]
+  chats               ChatConversation[]
+  itemResponses       ItemResponse[]
+  pushSubscriptions   PushSubscription[]
+  closedItems         Item[]             @relation("ClosedBy")
+  bootstrapRuns       BootstrapRun[]
+  briefsEdited        Brief[]            @relation("BriefEditor")
+  briefsApproved      Brief[]            @relation("BriefApprover")
+  articlesEdited      Article[]          @relation("ArticleEditor")
+  articlesApproved    Article[]          @relation("ArticleApprover")
+  articlesPublished   Article[]          @relation("ArticlePublisher")
+  subscribersInvited  Subscriber[]       @relation("SubscriberInvitedBy")
+  subscribersDisabled Subscriber[]       @relation("SubscriberDisabledBy")
+  narratives          Narrative[]
+  scanRuns            ScanRun[]
+  networkRuns         NetworkRun[]
 }
 
+/// Personal API token. Only a SHA-256 hash is stored.
+model ApiToken {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  /// What it opens: "capture" (the browser extension) or "mcp" (an AI assistant, editors only, E169).
+  scope      String    @default("capture")
+  prefix     String // first characters, shown so users can tell tokens apart
+  tokenHash  String    @unique
+  lastUsedAt DateTime?
+  /// Null: never expires (extension keys). AI-assistant keys expire (E169).
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+enum AuthTokenPurpose {
+  INVITE
+  RESET
+}
+
+/// One-time set-password link (invite or reset). Only a SHA-256 hash is stored.
+model AuthToken {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose   AuthTokenPurpose
+  tokenHash String           @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId])
+}
+
+/// Append-only: who did what, when, to which record.
 model AuditLog {
   id      String   @id @default(cuid())
   actorId String?
   actor   User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
-  action  String
-  target  String?
+  action  String // e.g. item.review, entity.confirm, source.toggle, user.create
+  target  String? // "<table>:<id>"
   payload Json?
   at      DateTime @default(now())
 
   @@index([at])
   @@index([target])
-  @@index([action])
 }
 
-model SystemSetting {
-  key       String   @id
-  value     Json
-  updatedAt DateTime @updatedAt
+// ============== SOURCES ==============
+
+/// Source registry, seeded from config/sources.yaml and editable in the Portal (Admin → Sources).
+/// Portal edits win: YAML creates sources and updates only those nobody has edited or added by hand.
+model Source {
+  id                  String    @id // slug: from sources.yaml, or made from the name when added in the Portal
+  name                String
+  kind                String // rss | gdelt | searxng | reddit | telegram | youtube | wikipedia | openalex
+  category            String    @default("news") // news | social | reference | analysis
+  tier                Int       @default(2) // 1 primary/high-signal · 2 strong · 3 broad/noisy
+  url                 String    @default("")
+  params              Json      @default("{}")
+  maxItems            Int       @default(60)
+  maxAgeDays          Int       @default(3)
+  intervalMinutes     Int       @default(360)
+  enabled             Boolean   @default(true)
+  lastRunAt           DateTime?
+  lastOkAt            DateTime?
+  lastCount           Int       @default(0)
+  lastError           String?
+  consecutiveFailures Int       @default(0)
+  /// Set when an admin adds it in the Portal: the YAML registry never touches it.
+  createdById         String?
+  /// Set when an admin edits it in the Portal: re-seeding from YAML no longer overwrites it.
+  editedById          String?
+  editedAt            DateTime?
+  /// Set when it follows one actor's account ("Follow" on the actor's page): its posts are that actor's.
+  entityId            String?
+  entity              Entity?   @relation(fields: [entityId], references: [id], onDelete: SetNull)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  items Item[]
+
+  @@index([entityId])
 }
 
-model PromptOverride {
-  key       String   @id
-  template  String
-  version   Int      @default(1)
-  updatedBy String?
-  updatedAt DateTime @updatedAt
+// ============== ITEMS ==============
+
+enum ItemStatus {
+  NEW // collected, awaiting triage
+  TRIAGED
+  FAILED // triage failed after retries
 }
 
-model LlmUsage {
+enum Target {
+  ERITREA_TARGETED // attacks or misrepresents Eritrea's sovereignty, people, community or standing
+  ERITREA_POSITIVE // accurate content that strengthens Eritrea's case or standing
+  OTHER
+}
+
+/// The author's attitude toward Eritrea (the nation and its people), separate from veracity and
+/// from whether a response is needed (E131). Shown to readers; route() does not use it.
+enum Stance {
+  HOSTILE // attacks, threatens or seeks to harm Eritrea's sovereignty, people or standing
+  CRITICAL // criticises Eritrean policies or conditions without hostility toward the nation
+  NEUTRAL // reports or mentions without taking a side
+  SUPPORTIVE // favourable to Eritrea's case, standing or people
+}
+
+enum Harm {
+  NONE
+  ABUSE // slurs, harassment
+  DEHUMANIZATION
+  INCITEMENT // calls for violence or invasion
+}
+
+enum Veracity {
+  SUPPORTED
+  REFUTED
+  MISLEADING // true facts, false framing
+  UNVERIFIED
+  NOT_A_CLAIM // opinion, criticism, questions
+}
+
+/// What the team does with an item.
+enum Action {
+  REBUT // false or misleading claim against Eritrea: answer with a sourced rebuttal
+  FLAG // abuse or incitement: report it to the platform it is on
+  AMPLIFY // accurate content worth sharing
+  NO_ACTION
+}
+
+enum ReviewStatus {
+  PENDING
+  ACCEPTED
+  CHANGED // reviewer changed the proposed action
+  REJECTED // dismissed: no action
+}
+
+model Item {
+  id             String        @id @default(dbgenerated("erena_short_id('Item'::text, 6)")) // short id; dedupe is on canonicalUrl
+  url            String
+  canonicalUrl   String        @unique
+  platform       String        @default("web") // web | x | facebook | tiktok | youtube | reddit | telegram | wikipedia | ...
+  sourceId       String?
+  source         Source?       @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  alsoSeenIn     String[]      @default([]) // other source ids that carried the same URL
+  title          String        @default("")
+  text           String        @default("")
+  lang           String?
+  authorName     String? // publicly stated byline / channel / outlet
+  authorHandle   String? // public account handle
+  parentUrl      String? // e.g. the video a comment belongs to
+  publishedAt    DateTime?
+  collectedAt    DateTime      @default(now())
+  /// When it was said: the publication date when known and plausible, else when it was
+  /// collected (lib/occurred.ts). Queues, narratives, the network and the calendars use it, so
+  /// a post collected late (e.g. by a bootstrap run) sits at its own date, not today.
+  occurredAt     DateTime      @default(now())
+  /// The bootstrap run that brought it in (null: live collection or a capture).
+  bootstrapRunId String?
+  bootstrapRun   BootstrapRun? @relation(fields: [bootstrapRunId], references: [id], onDelete: SetNull)
+  signals        Json          @default("{}") // views, likes, score, engines, ...
+
+  capturedById String?
+  capturedBy   User?   @relation("CapturedBy", fields: [capturedById], references: [id], onDelete: SetNull)
+  analystNote  String? // note added at capture
+
+  // --- full text (E208): the article itself, for reading and for triage, when collection held only a snippet ---
+  body          String? // Markdown extracted from the page (or its snapshot); null until fetched
+  bodyFetchedAt DateTime? // set on every attempt, so a post is fetched once
+  bodyError     String? // why it could not be read (blocked, login, no readable text)
+  bodyUrl       String? // where it was read from, when not the item's own address (a Google News link's publisher page)
+
+  // --- evidence snapshot ---
+  screenshotPath String? // extension capture, e.g. snapshots/<id>.png
+  snapshotPath   String? // relative to the data volume, e.g. snapshots/<id>.html
+  snapshotSha256 String?
+  snapshotAt     DateTime?
+  archiveUrl     String? // Wayback Machine copy
+  snapshotError  String?
+
+  // --- triage (LLM) ---
+  status         ItemStatus @default(NEW)
+  triageAttempts Int        @default(0)
+  relevance      Int?
+  significance   Int?
+  target         Target?
+  harm           Harm?
+  veracity       Veracity?
+  stance         Stance?
+  action         Action?
+  topics         String[]   @default([])
+  claims         String[]   @default([]) // check-worthy claims extracted from the item
+  oneLiner       String?
+  synopsis       String? // what the post itself says, neutral, no verdict (E208)
+  whyItMatters   String?
+  triageModel    String?
+  triagedAt      DateTime?
+  score          Float      @default(0)
+  storyKey       String? // cluster key shared by items about one narrative/story
+
+  // --- human review ---
+  reviewStatus ReviewStatus @default(PENDING)
+  finalAction  Action? // action after review (accepted or changed)
+  reviewedById String?
+  reviewedBy   User?        @relation("ReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  reviewNote   String?
+
+  // --- call for action ---
+  // Open while closedAt is null (and within the response window, lib/queues.ts). An editor
+  // closes it: with no responses that means "ignore"; with responses, "handled enough".
+  closedAt   DateTime?
+  closedById String?
+  closedBy   User?     @relation("ClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+
+  // --- human in the loop ---
+  pick         Pick? // analyst flag: MUST = always covered in the brief, CONSIDER = ranking bonus
+  pickNote     String?
+  pickedById   String?
+  pickedAt     DateTime?
+  watchTopicId String?
+  watchTopic   WatchTopic? @relation(fields: [watchTopicId], references: [id], onDelete: SetNull)
+
+  // --- attribution ---
+  entityId String?
+  entity   Entity? @relation(fields: [entityId], references: [id], onDelete: SetNull)
+
+  drafts           Draft[]
+  claimOccurrences ClaimOccurrence[]
+  comments         Comment[]
+  assignees        ItemAssignee[]
+  factChecks       FactCheck[]
+  votes            ItemVote[]
+  bookmarks        ItemBookmark[]
+  responses        ItemResponse[]
+  aliases          UrlAlias[]
+
+  @@index([status])
+  @@index([action, reviewStatus])
+  @@index([status, closedAt, occurredAt])
+  @@index([finalAction, status, closedAt])
+  @@index([relevance, occurredAt])
+  @@index([collectedAt])
+  @@index([score])
+  @@index([storyKey])
+  @@index([entityId])
+  @@index([closedAt])
+  @@index([occurredAt])
+  @@index([bootstrapRunId, status])
+}
+
+/// Another address for an item: a Google News redirect link resolved to the publisher's article
+/// (E173). Ingest checks it before searching, so the same article is never looked up twice.
+model UrlAlias {
+  alias     String   @id // canonicalUrl() of the other address
+  itemId    String
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([itemId])
+}
+
+/// A member's personal bookmark: an item saved to return to later (/bookmarks).
+model ItemBookmark {
+  itemId    String
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([itemId, userId])
+  @@index([userId, createdAt])
+}
+
+/// An editor's +1: the item needs the action of the queue it is in. Cleared when it moves.
+model ItemVote {
+  itemId    String
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([itemId, userId])
+}
+
+enum ResponseKind {
+  REPLY // replied where the claim was made
+  POST // own post, thread or article
+  REPORT // reported to the platform
+  SHARE // shared or quoted it
+  TRANSLATION // translated and shared it
+  OTHER
+}
+
+/// What a member did about an item. Several members may respond to one item.
+model ItemResponse {
+  id        String       @id @default(dbgenerated("erena_short_id('ItemResponse'::text, 6)"))
+  itemId    String
+  item      Item         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  kind      ResponseKind
+  url       String? // where it was posted, if public
+  note      String?
+  draftId   String? // the draft they used, if any
+  createdAt DateTime     @default(now())
+
+  @@index([itemId])
+  @@index([userId])
+}
+
+// ============== ENTITY REGISTRY ==============
+// Identity comes only from what an entity publicly states about itself (byline, profile,
+// stated affiliation). The system never infers who is behind a pseudonymous account and
+// stores no private data (addresses, family, private contacts). See docs/ARCHITECTURE.md §6.1.
+
+enum EntityKind {
+  PERSON
+  ORGANIZATION
+  OUTLET
+  ACCOUNT // a public account with no publicly stated identity behind it
+}
+
+enum EntityStatus {
+  PROPOSED
+  CONFIRMED
+  DISMISSED // "Not an actor": an extraction mistake; its names and accounts are never proposed again
+}
+
+model Entity {
+  id                String       @id @default(dbgenerated("erena_short_id('Entity'::text, 5)")) // short base-62 id, generated in Postgres
+  kind              EntityKind
+  displayName       String
+  statedAffiliation String?
+  publicBio         String?
+  status            EntityStatus @default(PROPOSED)
+  confirmedById     String?
+  /// Other names it goes by, lower-cased (a rename or merge keeps the old names here), so
+  /// later posts under any of them resolve to this actor instead of proposing a new one.
+  aliases           String[]     @default([])
+  /// Actors an editor said are different people or bodies: never suggested as duplicates again.
+  notSameAs         String[]     @default([])
+  /// Set when an editor edits it: a curated actor ranks first when merging duplicates.
+  editedById        String?
+  editedAt          DateTime?
+  /// An editor kept it after a scan flagged it: not flagged again.
+  scanKeptAt        DateTime?
+  /// Stance toward Eritrea from its own relevant posts of the last 90 days (lib/actor-stance.ts);
+  /// null until it has enough of them. Describes what it posts, not who it is.
+  postStance        Stance?
+  /// Posts per stance behind postStance, e.g. {"HOSTILE": 9, "CRITICAL": 2}.
+  postStanceCounts  Json?
+  postStanceAt      DateTime?
+  /// Set by an editor, with a reason; wins over postStance, which stays visible beside it.
+  stance            Stance?
+  stanceReason      String?
+  stanceById        String?
+  stanceAt          DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  accounts   EntityAccount[]
+  attributes EntityAttribute[]
+  items      Item[]
+  /// Sources that follow its accounts.
+  sources    Source[]
+
+  @@index([status])
+  @@index([stance])
+  @@index([postStance])
+}
+
+/// One actor merged into another, kept so an editor can undo it: the merged actor as
+/// it was, exactly what moved, and the target's fields the merge changed. No foreign keys: the
+/// merged actor no longer exists, and the target may itself be merged later.
+model EntityMerge {
+  id             String    @id @default(cuid())
+  targetId       String
+  sourceId       String
+  sourceName     String
+  /// The merged actor's own fields, to recreate it under the same id.
+  source         Json
+  /// The target's fields before the merge (status, confirmedById, statedAffiliation, publicBio, editedById, editedAt).
+  targetBefore   Json
+  /// The edit stamp the merge gave the target: a later edit means its fields are no longer the merge's to restore.
+  targetEditedAt DateTime
+  addedAliases   String[]
+  addedNotSameAs String[]
+  itemIds        String[]
+  accountIds     String[]
+  /// Sources that followed the merged actor (E163); empty for merges made before.
+  sourceIds      String[]  @default([])
+  attributeIds   String[]
+  flagIds        String[]
+  mergedById     String
+  createdAt      DateTime  @default(now())
+  undoneAt       DateTime?
+  undoneById     String?
+
+  @@index([targetId, createdAt])
+}
+
+/// A public profile. Linked to a person/org only through a link that entity published itself.
+model EntityAccount {
   id            String   @id @default(cuid())
-  agent         String
-  model         String
-  promptKey     String?
-  promptVersion String?
-  inputRef      String?
-  inputTokens   Int      @default(0)
-  outputTokens  Int      @default(0)
-  costUsd       Float    @default(0)
-  ms            Int      @default(0)
+  entityId      String
+  entity        Entity   @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  platform      String
+  handle        String
+  publicUrl     String?
+  linkSourceUrl String? // where the entity itself published this link
   createdAt     DateTime @default(now())
 
-  @@index([createdAt])
-  @@index([agent])
-  @@index([model])
+  @@unique([platform, handle])
 }
 
-// ============== PLATFORM: KNOWLEDGE BASE (EULAR, EMA, PUBMED) ==============
+/// Public, self-stated fields with their provenance.
+model EntityAttribute {
+  id         String   @id @default(cuid())
+  entityId   String
+  entity     Entity   @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  field      String
+  value      String
+  sourceUrl  String
+  capturedAt DateTime @default(now())
+}
 
-enum KbSourceType {
-  EULAR_GUIDELINE
-  EMA_SMPC
-  PUBMED_ABSTRACT
-  CLINICAL_REFERENCE
+// ============== OUTPUTS ==============
+
+enum DraftKind {
+  REBUTTAL_THREAD
+  SHORT_REPLY
+  ARTICLE
+  PLATFORM_REPORT
+  SHARE_POST // Amplify: shares accurate content with context
+  LETTER_TO_EDITOR // to the outlet that published the item
+  ACADEMIC_RESPONSE // a scholarly reply to a paper or policy analysis
+  TRANSLATION // summary translation of the item (Amplify), in Draft.lang
+}
+
+enum DraftStatus {
+  DRAFT // generated or being edited
+  APPROVED // reviewed and ready to use
+  USED // posted by at least one member (each posting is an ItemResponse)
+  DISCARDED
+}
+
+model Draft {
+  id             String      @id @default(dbgenerated("erena_short_id('Draft'::text, 5)")) // short base-62 id, generated in Postgres
+  itemId         String
+  item           Item        @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  kind           DraftKind
+  lang           String      @default("en")
+  /// Register asked for when redrafting: DIPLOMATIC, ACADEMIC or SOCIAL (lib/pipeline/draft.ts TONES).
+  tone           String?
+  /// The editor's instruction for a redraft, kept so reviewers see what was asked.
+  instruction    String?
+  body           String
+  model          String?
+  status         DraftStatus @default(DRAFT)
+  /// Passages the draft could cite: [{ref, documentId, title, citation, url, page}]
+  evidence       Json        @default("[]")
+  /// Citation verifier: {checked, supported, unsupported: [{sentence, note}]}
+  verifierReport Json?
+  usedUrl        String? // where it was posted or submitted
+  createdById    String?
+  updatedById    String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @default(now()) @updatedAt
+
+  @@index([itemId])
+  @@index([status])
+}
+
+enum BriefKind {
+  DAILY
+  WEEKLY
+}
+
+model Brief {
+  id              String       @id @default(dbgenerated("erena_short_id('Brief'::text, 5)")) // short base-62 id, generated in Postgres
+  kind            BriefKind
+  date            DateTime     @db.Date
+  title           String
+  markdown        String
+  model           String?
+  itemCount       Int          @default(0)
+  /// Built after the fact (a bootstrap run): it covers posts said in the period, not posts new
+  /// to erena then (lib/pipeline/brief.ts briefScope).
+  archive         Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+  /// Editors may edit a brief before it goes to the community list (weekly rollup).
+  editedById      String?
+  editedBy        User?        @relation("BriefEditor", fields: [editedById], references: [id], onDelete: SetNull)
+  editedAt        DateTime?
+  /// The weekly rollup reaches subscribers only after an editor approves it (two-person rule).
+  approvedById    String?
+  approvedBy      User?        @relation("BriefApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt      DateTime?
+  communitySentAt DateTime?
+  communitySentTo Int          @default(0)
+  /// When the daily brief's emails went out (members and subscribers). It is sent a while after it
+  /// is written (setting email.dailyDelayMin), so editors can correct it first.
+  emailedAt       DateTime?
+  /// The brief read aloud (E185): one recording per version of its text. audioHash is the hash of
+  /// the spoken text it was made from, so an edit or rebuild makes it stale (lib/speech.ts).
+  audioStatus     AudioStatus?
+  audioHash       String?
+  audioPath       String?
+  audioSeconds    Int?
+  audioError      String?
+  audioAt         DateTime?
+
+  @@unique([kind, date])
+}
+
+enum AudioStatus {
+  GENERATING
+  READY
+  FAILED
+}
+
+enum SubscriberStatus {
+  INVITED // invitation sent, not yet confirmed
+  ACTIVE
+  UNSUBSCRIBED // the person left (a link in an email)
+  DISABLED // an editor stopped the emails; an admin can delete the entry
+}
+
+/// Extended community: people who receive briefs by email only and never sign in. Separate from
+/// users and from the community directory; added by admins, confirmed by the person (opt-in).
+model Subscriber {
+  id             String           @id @default(dbgenerated("erena_short_id('Subscriber'::text, 5)"))
+  email          String           @unique
+  name           String?
+  /// As the person states it (e.g. "University of Asmara", "community leader, Oslo").
+  affiliation    String?
+  daily          Boolean          @default(false)
+  weekly         Boolean          @default(true)
+  status         SubscriberStatus @default(INVITED)
+  /// Random secret in the confirm and unsubscribe links.
+  token          String           @unique
+  invitedById    String?
+  invitedBy      User?            @relation("SubscriberInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  disabledById   String?
+  disabledBy     User?            @relation("SubscriberDisabledBy", fields: [disabledById], references: [id], onDelete: SetNull)
+  disabledAt     DateTime?
+  createdAt      DateTime         @default(now())
+  invitedAt      DateTime?
+  confirmedAt    DateTime?
+  unsubscribedAt DateTime?
+
+  @@index([status])
+}
+
+// ============== KNOWLEDGE BASE ==============
+// Evidence that triage, drafting and the verifier retrieve from. Seeded from
+// config/knowledge.yaml; analysts add more by URL, PDF upload or pasted text.
+
+enum KbKind {
+  PRIMARY // treaties, UN resolutions, arbitration decisions
+  RECORD // curated summaries of the established record, each citing its primary source
+  SECONDARY // academic histories, reputable journalism, NGO reports
+  REFERENCE // encyclopedic summaries (verify against primary sources)
+  VERDICT // approved erena rebuttals
 }
 
 enum KbStatus {
@@ -107,317 +659,677 @@ enum KbStatus {
 }
 
 model KbDocument {
-  id              String       @id @default(cuid())
-  slug            String       @unique
+  id              String    @id @default(dbgenerated("erena_short_id('KbDocument'::text, 5)")) // slug from knowledge.yaml, or a short id for Portal additions
   title           String
-  sourceType      KbSourceType
-  citation        String
+  kind            KbKind
   url             String?
-  license         String
-  reliabilityTier Int          @default(1)
+  citation        String? // formal citation, e.g. "UN GA Res. 390 (V), 2 December 1950"
+  reliabilityTier Int       @default(2) // 1 primary/authoritative · 2 reputable · 3 use with care
+  tierRationale   String?
+  lang            String    @default("en")
   publishedAt     DateTime?
-  status          KbStatus     @default(READY)
-  text            String       @default("")
-  metadata        Json         @default("{}")
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
+  status          KbStatus  @default(PENDING)
+  error           String?
+  text            String    @default("")
+  pageCount       Int       @default(0)
+  addedById       String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   chunks KbChunk[]
 
-  @@index([sourceType])
   @@index([status])
 }
 
+/// A retrievable passage. Full-text search uses a GIN expression index created in SQL
+/// (see the kb migration); query it only through lib/retrieval.ts.
 model KbChunk {
   id         String     @id @default(cuid())
   documentId String
   document   KbDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
   ordinal    Int
-  section    String?
   page       Int?
   text       String
 
   @@index([documentId])
 }
 
-// ============== PLATFORM: SOURCE-GROUNDED EVIDENCE Q&A ==============
+// ============== CLAIMS ==============
+// Claims, not posts, are the unit of work: the same claim recurs across many items, so it is
+// rebutted once and every occurrence links to it. Matching uses pg_trgm similarity (see
+// lib/pipeline/claims.ts); the trigram index is created in SQL in the claims migration.
 
+enum ClaimStatus {
+  OPEN // seen, not yet decided
+  REBUTTED // a rebuttal exists (approved or used)
+  MONITORING // tracked, no response planned
+  DISMISSED
+}
+
+model Claim {
+  id                String      @id @default(dbgenerated("erena_short_id('Claim'::text, 6)")) // short base-62 id, generated in Postgres
+  canonicalText     String
+  storyKey          String?
+  veracity          Veracity? // inherited from occurrences unless set by a reviewer
+  veracitySetById   String? // non-null when a reviewer set the verdict
+  status            ClaimStatus @default(OPEN)
+  occurrenceCount   Int         @default(0)
+  sourceCount       Int         @default(0) // independent sources/platform accounts
+  firstSeen         DateTime    @default(now())
+  lastSeen          DateTime    @default(now())
+  note              String?
+  /// Last "an answered claim is back" alert (lib/pipeline/resurface.ts): at most one a day per claim.
+  resurfacedAlertAt DateTime?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  occurrences ClaimOccurrence[]
+
+  @@index([lastSeen])
+  @@index([storyKey])
+}
+
+enum NarrativeStatus {
+  ACTIVE
+  NOT_NARRATIVE // noise the model named a story (e.g. a newspaper's daily edition): kept off the radar and briefs
+}
+
+/// Editors' curation of a story key (Item.storyKey, written by triage). Only keys an editor has
+/// touched have a row: a title, "not a narrative", or a merge. A merged key keeps its row with
+/// `mergedInto`, so later posts the model gives the old key are filed under the surviving one.
+model Narrative {
+  key         String          @id
+  title       String?
+  status      NarrativeStatus @default(ACTIVE)
+  mergedInto  String?
+  /// Keys an editor said tell different stories: never suggested as duplicates again.
+  notSameAs   String[]        @default([])
+  /// An editor kept it after a scan flagged it: not flagged again.
+  scanKeptAt  DateTime?
+  updatedById String?
+  updatedBy   User?           @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([status])
+  @@index([mergedInto])
+}
+
+enum ScanStatus {
+  RUNNING
+  DONE
+  FAILED
+}
+
+enum FindingStatus {
+  OPEN
+  APPLIED
+  KEPT
+}
+
+/// "Scan for issues" with AI (E152): one bounded model call over actors or narratives nobody has
+/// reviewed, on an editor's request. Rules run live on the page; only AI findings are stored.
+/// One network analysis run (scheduled every few hours, or started from the Network page): what
+/// it checked and what it found, so the page can say when it last ran and with what result.
+model NetworkRun {
+  id          String     @id @default(dbgenerated("erena_short_id('NetworkRun'::text, 5)"))
+  status      ScanStatus @default(RUNNING)
+  since       DateTime // the period checked: posts said since then
+  posts       Int        @default(0) // relevant rebut/flag posts with an author handle (the ones that can be compared)
+  noHandle    Int        @default(0) // the same kind of posts without an author handle: skipped
+  pairs       Int        @default(0) // pairs of posts that met a criterion
+  clusters    Int        @default(0)
+  flags       Int        @default(0)
+  error       String?
+  startedById String? // null: the schedule
+  startedBy   User?      @relation(fields: [startedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
+  finishedAt  DateTime?
+
+  @@index([createdAt])
+}
+
+model ScanRun {
+  id          String     @id @default(dbgenerated("erena_short_id('ScanRun'::text, 5)"))
+  scope       String // actors | narratives
+  status      ScanStatus @default(RUNNING)
+  checked     Int        @default(0)
+  found       Int        @default(0)
+  model       String?
+  error       String?
+  startedById String?
+  startedBy   User?      @relation(fields: [startedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
+  finishedAt  DateTime?
+
+  findings ScanFinding[]
+
+  @@index([scope, createdAt])
+}
+
+/// One AI suggestion: never applied by itself. `subjects` are entity ids or story keys (for a
+/// duplicate: the one to keep first, then the ones to merge into it).
+model ScanFinding {
+  id           String        @id @default(dbgenerated("erena_short_id('ScanFinding'::text, 6)"))
+  runId        String
+  run          ScanRun       @relation(fields: [runId], references: [id], onDelete: Cascade)
+  scope        String
+  kind         String // not_actor | duplicate | wrong_kind | not_narrative
+  subjects     String[]
+  /// e.g. the suggested kind for wrong_kind
+  suggestion   String?
+  reason       String
+  status       FindingStatus @default(OPEN)
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime      @default(now())
+
+  @@index([scope, status])
+}
+
+model ClaimOccurrence {
+  claimId    String
+  claim      Claim    @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  itemId     String
+  item       Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  text       String // the claim as extracted from this item
+  similarity Float    @default(1)
+  createdAt  DateTime @default(now())
+
+  @@id([claimId, itemId])
+  @@index([itemId])
+}
+
+// ============== HUMAN IN THE LOOP ==============
+
+enum Pick {
+  MUST
+  CONSIDER
+}
+
+/// An analyst's standing interest. Items matching any of its terms get a ranking bonus;
+/// MUST topics are always covered in the brief.
+model WatchTopic {
+  id        String   @id @default(dbgenerated("erena_short_id('WatchTopic'::text, 5)")) // short base-62 id, generated in Postgres
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  terms     String[] // any term matching (case-insensitive) title, text, summary or claims
+  tag       Pick     @default(CONSIDER)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  items Item[]
+
+  @@index([active])
+}
+
+// ============== EVALUATION ==============
+
+/// A one-off collection of the recent past (lib/pipeline/bootstrap.ts): its posts are dated by
+/// publication, triaged after live posts and without per-item drafts or fact-checks.
+model BootstrapRun {
+  id          String          @id @default(dbgenerated("erena_short_id('BootstrapRun'::text, 5)"))
+  status      BootstrapStatus @default(QUEUED)
+  dryRun      Boolean         @default(false)
+  since       DateTime
+  until       DateTime
+  sourceIds   String[]
+  /// Per source: fetched, in window, new, already known, errors. Totals once triaged.
+  stats       Json            @default("{}")
+  error       String?
+  createdById String?
+  createdBy   User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now())
+  finishedAt  DateTime?
+  items       Item[]
+
+  @@index([createdAt])
+}
+
+enum BootstrapStatus {
+  QUEUED
+  COLLECTING
+  TRIAGING // waits for its posts to be triaged (after live ones)
+  ENRICHING // weekly digests for the past weeks
+  DONE
+  FAILED
+  CANCELLED
+}
+
+/// One run of the triage evaluation harness (lib/eval.ts) against the gold set.
+model EvalRun {
+  id            String   @id @default(dbgenerated("erena_short_id('EvalRun'::text, 5)")) // short base-62 id, generated in Postgres
+  model         String?
+  total         Int
+  correct       Int
+  gatesPassed   Boolean
+  metrics       Json // per-slice and per-label accuracy, gates, confusion
+  report        String // Markdown report
+  triggeredById String?
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// One LLM call, as metered by LMGuard (cost from its x-litellm-response-cost header).
+model LlmUsage {
+  id           String   @id @default(cuid())
+  agent        String // triage | brief-daily | draft-rebuttal_thread | draft-verify | ...
+  model        String
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  costUsd      Float    @default(0)
+  ms           Int      @default(0)
+  at           DateTime @default(now())
+
+  @@index([at])
+  @@index([agent])
+}
+
+// ============== PUBLISHING ==============
+
+enum PublicationStatus {
+  PUBLISHED
+  RETRACTED
+}
+
+/// A public fact-check or article on the public site (/p), published from an approved draft.
+// ============== ARTICLES (E209) ==============
+// Long-form articles written by the team. The first version is written in the repository's
+// articles/ folder and imported on every start (lib/articles.ts); from then on the platform holds
+// the article and editors change it here. An edit made here is never overwritten by the file.
+
+enum ArticleStatus {
+  DRAFT
+  APPROVED
+}
+
+model Article {
+  id                    String          @id @default(dbgenerated("erena_short_id('Article'::text, 5)")) // short base-62 id, generated in Postgres
+  slug                  String          @unique
+  title                 String
+  /// One-sentence summary for lists and previews.
+  dek                   String?
+  /// Bylines as published; empty means the default byline (lib/articles.ts DEFAULT_BYLINE).
+  authors               String[]        @default([])
+  date                  DateTime        @db.Date
+  lang                  String          @default("en")
+  topics                String[]        @default([])
+  /// erena posts the article answers (Item ids); internal, never shown publicly.
+  itemIds               String[]        @default([])
+  /// Where it is also published (Medium, Substack), if anywhere.
+  canonicalUrl          String?
+  /// The article body in Markdown, without its front matter.
+  markdown              String
+  status                ArticleStatus   @default(DRAFT)
+  /// The repository file it was imported from (articles/…), and the hash of that file's content
+  /// when it was last imported: a different hash means the file changed since.
+  sourcePath            String?
+  sourceHash            String?
+  /// Last edited on the platform: from then on the platform's text wins over the file.
+  editedById            String?
+  editedBy              User?           @relation("ArticleEditor", fields: [editedById], references: [id], onDelete: SetNull)
+  editedAt              DateTime?
+  /// Approved by an editor (two-person rule: not whoever edited it last). An edit clears it.
+  approvedById          String?
+  approvedBy            User?           @relation("ArticleApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt            DateTime?
+  /// Cited links checked (lib/articles.ts checkLinks): {checkedAt, results: [{url, status, ok, note}]}.
+  linkReport            Json?
+  /// The featured figure (an ArticleFigure name), shown under the banner, with its caption and credit.
+  imageName             String?
+  imageCaption          String?
+  imageCredit           String?
+  figures               ArticleFigure[]
+  /// On the public site (E209 phase 2): what was published, as published ({title, dek, authors,
+  /// date, lang, markdown, imageName, imageCaption, imageCredit}), so later edits stay internal
+  /// until an approved version is published again. Two-person rule: not whoever approved it.
+  published             Json?
+  publishedAt           DateTime?
+  publishedUpdatedAt    DateTime?
+  publishedById         String?
+  publishedBy           User?           @relation("ArticlePublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  /// [{ at, note }] shown publicly, newest first; a retraction keeps the page with a notice.
+  corrections           Json            @default("[]")
+  retractedAt           DateTime?
+  /// The published version read aloud for the public site: recorded when it is published (or
+  /// updated), named by the hash of its spoken text like any recording, and kept by the clean-up
+  /// while it is the published one. Its file is the same as the current recording when the texts match.
+  publishedAudioHash    String?
+  publishedAudioStatus  AudioStatus?
+  publishedAudioSeconds Int?
+  publishedAudioError   String?
+  publishedAudioAt      DateTime?
+  /// The article read aloud: one recording per version of its text, as for briefs (lib/speech.ts).
+  audioStatus           AudioStatus?
+  audioHash             String?
+  audioPath             String?
+  audioSeconds          Int?
+  audioError            String?
+  audioAt               DateTime?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@index([date])
+}
+
+/// An image an article shows (E209 phase 2): the featured figure, or one placed in the text as
+/// ![Caption](figures/<name>). In the database so backups include it, re-encoded on the way in
+/// (no metadata, at most 2000 px wide). From the repository (articles/<slug>/figures/) or uploaded here.
+model ArticleFigure {
+  id         String   @id @default(dbgenerated("erena_short_id('ArticleFigure'::text, 5)")) // short base-62 id, generated in Postgres
+  articleId  String
+  article    Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  /// The name the text uses: figures/<name>.
+  name       String
+  mime       String
+  data       Bytes
+  width      Int
+  height     Int
+  bytes      Int
+  /// Hash of the stored image: names the version, so browsers may cache it for good.
+  hash       String
+  /// 'repo' (imported, and updated when the file changes) or 'upload' (added here; never replaced by a file).
+  source     String
+  /// Hash of the repository file when it was last imported.
+  sourceHash String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([articleId, name])
+}
+
+model Publication {
+  id            String            @id @default(dbgenerated("erena_short_id('Publication'::text, 5)")) // short base-62 id, generated in Postgres
+  slug          String            @unique
+  title         String
+  summary       String
+  body          String // Markdown with resolved citations
+  verdict       Veracity? // for fact-checks: the claim's verdict
+  claimText     String? // the claim being checked, as published
+  draftId       String?           @unique
+  itemId        String?
+  claimId       String?
+  status        PublicationStatus @default(PUBLISHED)
+  publishedById String
+  publishedAt   DateTime          @default(now())
+  /// [{ at, note, by }] shown publicly, newest first
+  corrections   Json              @default("[]")
+  updatedAt     DateTime          @updatedAt
+
+  @@index([status, publishedAt])
+}
+
+// ============== NETWORK ANALYSIS (phase 2) ==============
+// Behavior only: criteria never use nationality or ethnicity; accounts are public handles as
+// they appear on the platform. See docs/ARCHITECTURE.md §6.2 for the safeguards.
+
+enum ReviewState {
+  PROPOSED
+  CONFIRMED
+  DISMISSED
+}
+
+/// Public accounts that acted in concert (near-duplicate posts or the same claims in a short window).
+model CoordinationCluster {
+  id          String      @id @default(dbgenerated("erena_short_id('CoordinationCluster'::text, 5)")) // short base-62 id, generated in Postgres
+  key         String      @unique // sorted member list; reruns update instead of duplicating
+  method      String // near_duplicate | shared_claim | hashtag_burst | combined (older rows: both)
+  members     Json // [{ platform, handle }]
+  memberCount Int
+  itemIds     String[]
+  evidence    Json // [{ a, b, kind, itemA, itemB, similarity?, claimId?, gapMinutes }]
+  score       Float
+  firstSeen   DateTime
+  lastSeen    DateTime
+  status      ReviewState @default(PROPOSED)
+  reviewedBy  String[]    @default([])
+  note        String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([status, score])
+}
+
+enum FlagStatus {
+  PROPOSED // threshold met, awaiting two reviewers
+  ACTIVE
+  EXPIRED // review-by date passed without renewal
+  CLEARED // reviewed and cleared (false positive)
+}
+
+/// A public account flagged by documented behavior thresholds. Two reviewers to activate;
+/// expires at reviewBy unless renewed.
+model AccountFlag {
+  id          String     @id @default(dbgenerated("erena_short_id('AccountFlag'::text, 5)")) // short base-62 id, generated in Postgres
+  platform    String
+  handle      String
+  entityId    String?
+  criterion   String // e.g. "reports>=3/30d", "rebuts>=5/30d", "coordination"
+  evidenceIds String[] // item ids
+  approvals   String[]   @default([]) // reviewer user ids
+  status      FlagStatus @default(PROPOSED)
+  reviewBy    DateTime
+  note        String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@unique([platform, handle, criterion])
+  @@index([status])
+}
+
+// ============== COMMUNITY DIRECTORY (opt-in, separate) ==============
+// Members add themselves with explicit consent. Deliberately no relation to Item, Entity or
+// any monitoring table: the directory never draws on monitoring data and vice versa.
+
+enum MemberStatus {
+  PENDING
+  APPROVED
+}
+
+model CommunityMember {
+  id               String       @id @default(dbgenerated("erena_short_id('CommunityMember'::text, 5)")) // short base-62 id, generated in Postgres
+  displayName      String
+  field            String // profession / area of expertise
+  location         String? // as the member chooses to state it (e.g. "Stockholm" or "Europe")
+  bio              String?
+  link             String? // optional public profile the member chooses to share
+  contactEmail     String // shown only to signed-in Portal users, and only if contactVisible
+  contactVisible   Boolean      @default(false)
+  consentAt        DateTime
+  status           MemberStatus @default(PENDING)
+  removalTokenHash String       @unique
+  createdAt        DateTime     @default(now())
+
+  @@index([status])
+}
+
+// ============== PLATFORM SETTINGS ==============
+
+/// Admin-editable platform setting. Resolution (lib/settings.ts): DB value, else env var,
+/// else the schema default. Secrets never live here; they stay in the environment.
+/// Admin override of a prompt's editable part (lib/prompts.ts). No row: the code default is used.
+model PromptOverride {
+  key         String   @id
+  template    String
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+/// Profile photo (as on Savel: 128 px and 24 px WebP), in the database so backups include it.
+model UserPhoto {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  large     Bytes // 128 px
+  small     Bytes // 24 px
+  updatedAt DateTime @updatedAt
+}
+
+model Setting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+// ------------------------------------------------------------------ collaboration (E121–E123)
+
+/// Discussion on an item: threaded, markdown. Mentions are stored in the body as
+/// `@[Name](user:ID)` tokens and notify the person named.
+model Comment {
+  id        String    @id @default(dbgenerated("erena_short_id('Comment'::text, 6)")) // short base-62 id, generated in Postgres
+  itemId    String
+  item      Item      @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User      @relation(fields: [authorId], references: [id])
+  parentId  String?
+  parent    Comment?  @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[] @relation("Replies")
+  body      String
+  deletedAt DateTime? // removed by its author: the thread keeps its shape
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([itemId, createdAt])
+}
+
+/// Who is asked to attend to an item.
+model ItemAssignee {
+  itemId       String
+  item         Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User     @relation("Assignee", fields: [userId], references: [id], onDelete: Cascade)
+  assignedById String?
+  assignedBy   User?    @relation("AssignedBy", fields: [assignedById], references: [id])
+  createdAt    DateTime @default(now())
+
+  @@id([itemId, userId])
+  @@index([userId])
+}
+
+enum NotificationType {
+  MENTION
+  ASSIGNED
+  COMMENT
+  DRAFT_READY
+  DRAFT_APPROVED
+  FACT_CHECK_READY
+  CLAIM_RESURFACED // a claim the team already answered appeared in a new post
+  SYSTEM // platform notices for admins, e.g. a brief published without its summary
+}
+
+/// A device that asked for push alerts (E158): the browser's push endpoint and its keys.
+/// Removed when the person turns alerts off there, or when the push service reports it gone.
+model PushSubscription {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  lastSentAt DateTime?
+
+  @@index([userId])
+}
+
+model Notification {
+  id        String           @id @default(dbgenerated("erena_short_id('Notification'::text, 6)")) // short base-62 id, generated in Postgres
+  userId    String
+  user      User             @relation("NotificationFor", fields: [userId], references: [id], onDelete: Cascade)
+  actorId   String? // who caused it; null for the agents
+  actor     User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  type      NotificationType
+  title     String
+  body      String?
+  href      String? // in-app link
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+// ------------------------------------------------------------------ agent fact-checks (E128)
+
+enum FactCheckStatus {
+  PROPOSED // the agent's verdict, waiting for an editor (the evidence was not strong enough to apply it)
+  APPLIED // the agent's verdict, applied on its own because the evidence was strong (E196); an editor can confirm or overturn it
+  ACCEPTED // an editor accepted (or confirmed) it: the item's verdict is set and route() re-decides
+  REJECTED // an editor rejected or overturned it; the item still needs checking
+}
+
+enum Confidence {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+/// The agent's proposed verdict on an item's claims, with the evidence it weighed.
+/// Citations are resolved by code (lib/citations.ts); the model never writes URLs.
+model FactCheck {
+  id           String          @id @default(dbgenerated("erena_short_id('FactCheck'::text, 5)")) // short base-62 id, generated in Postgres
+  itemId       String
+  item         Item            @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  verdict      Veracity
+  confidence   Confidence
+  summary      String // one or two sentences, markdown with citations
+  reasoning    String // markdown with citations
+  /// What the agent was shown: [{ref, kind: 'kb'|'web', title, url, documentId?}]
+  evidence     Json            @default("[]")
+  model        String?
+  status       FactCheckStatus @default(PROPOSED)
+  reviewedById String?
+  reviewedBy   User?           @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  reviewNote   String?
+  createdAt    DateTime        @default(now())
+
+  @@index([itemId])
+  @@index([status])
+}
+
+/// Warsay, erena's assistant (E191): one person's conversation. Shared read-only with other
+/// members when sharedAt is set. `refs` keeps the conversation's citation refs (R1 → URL), so the
+/// model cites by ref across turns and never writes a URL (lib/citations.ts).
 model ChatConversation {
-  id        String        @id @default(cuid())
+  id        String        @id @default(dbgenerated("erena_short_id('ChatConversation'::text, 6)"))
   userId    String
   user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  patientId String?
-  patient   Patient?      @relation(fields: [patientId], references: [id], onDelete: SetNull)
-  title     String        @default("Evidence Q&A")
-  citesJson Json          @default("[]")
+  title     String        @default("New chat")
+  /// What the chat was opened from ("Ask Warsay" on a post, narrative, actor or brief): { kind, id, label }.
+  about     Json?
+  refs      Json          @default("[]")
+  sharedAt  DateTime?
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
-
-  messages ChatMessage[]
+  messages  ChatMessage[]
 
   @@index([userId, updatedAt])
-  @@index([patientId])
 }
 
-enum ChatRole {
-  USER
-  ASSISTANT
-}
-
+/// One turn. Messages form a tree (parentId): an edit or a regeneration starts a new branch, and
+/// the newest branch is the one shown.
 model ChatMessage {
-  id             String           @id @default(cuid())
+  id             String           @id @default(dbgenerated("erena_short_id('ChatMessage'::text, 8)"))
   conversationId String
   conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  parentId       String?
   role           ChatRole
+  /// Markdown with real links (refs resolved when the answer was finished).
   content        String
+  /// The tools it used ([{ tool, label, result }]) and the actions it proposed ([{ id, kind, args, label, done }]).
+  steps          Json?
+  proposals      Json?
   model          String?
-  citations      Json             @default("[]")
   createdAt      DateTime         @default(now())
 
   @@index([conversationId, createdAt])
 }
 
-// ============== PLATFORM: EVALUATION RUNS ==============
-
-model EvalRun {
-  id          String   @id @default(cuid())
-  kind        String   @default("full") // rules | extraction | summary | qa | risk | full
-  model       String?
-  rulesVer    String?
-  passed      Boolean  @default(false)
-  metrics     Json
-  report      String
-  createdAt   DateTime @default(now())
-
-  @@index([createdAt])
-  @@index([kind])
-}
-
-// ============== CLINICAL LAYER (FHIR-ALIGNED SYNTHETIC DATA) ==============
-
-model Patient {
-  id            String   @id @default(cuid())
-  syntheticId   String   @unique // e.g. SYN-RA-0001
-  givenName     String
-  familyName    String
-  birthDate     DateTime @db.Date
-  sex           String   // female | male
-  region        String   // Swedish region (e.g. Stockholm, Västra Götaland, Skåne)
-  diagnosisDate DateTime @db.Date
-  rfPositive    Boolean  @default(true)
-  acpaPositive  Boolean  @default(true)
-  comorbidities String[] @default([])
-  scenarioTag   String   @default("stable") // under_treated | tapering_candidate | flare_after_taper | safety_overdue | gc_exposure | data_gap | stable
-  syntheticSeed Int      @default(42)
-  /// Kept strictly separate from clinical logic; used only by evaluation harness.
-  groundTruth   Json     @default("{}")
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  encounters        Encounter[]
-  observations      Observation[]
-  medications       MedicationStatement[]
-  notes             ClinicalNote[]
-  extractedFacts    ExtractedFact[]
-  flags             ClinicalFlag[]
-  preVisitSummaries PreVisitSummary[]
-  riskPredictions   RiskPrediction[]
-  chats             ChatConversation[]
-
-  @@index([region])
-  @@index([scenarioTag])
-}
-
-model Encounter {
-  id            String   @id @default(cuid())
-  patientId     String
-  patient       Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  occurredAt    DateTime
-  encounterType String   @default("outpatient_rheumatology") // outpatient_rheumatology | nurse_followup | telephone | lab_review
-  clinicianName String
-  location      String
-  summary       String?
-
-  observations Observation[]
-  notes        ClinicalNote[]
-
-  @@index([patientId, occurredAt])
-}
-
-model Observation {
-  id          String     @id @default(cuid())
-  patientId   String
-  patient     Patient    @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  encounterId String?
-  encounter   Encounter? @relation(fields: [encounterId], references: [id], onDelete: SetNull)
-  observedAt  DateTime
-  category    String     // disease_activity | pro | safety_lab
-  code        String     // DAS28-CRP | CDAI | TJC28 | SJC28 | PGA | CRP | ESR | HAQ-DI | PAIN-VAS | FATIGUE-VAS | CBC | ALT | CREATININE
-  valueNum    Float?
-  valueText   String?
-  unit        String?
-  source      String     @default("synthetic_ehr")
-  provenance  String     @default("structured_record")
-
-  @@index([patientId, observedAt])
-  @@index([patientId, code, observedAt])
-}
-
-model MedicationStatement {
-  id               String    @id @default(cuid())
-  patientId        String
-  patient          Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  drugName         String    // methotrexate | adalimumab | etanercept | tocilizumab | tofacitinib | prednisolone | ...
-  drugClass        String    // csDMARD | glucocorticoid | bDMARD | tsDMARD
-  dose             Float
-  doseUnit         String    // mg | mg/wk | mg/2wk | mg/day
-  frequency        String    // weekly | biweekly | daily | monthly | q6m
-  route            String    @default("oral") // oral | sc | iv
-  startDate        DateTime
-  endDate          DateTime?
-  status           String    @default("active") // active | tapered | stopped
-  isFullDose       Boolean   @default(true)
-  taperingReviewAt DateTime?
-  changeReason     String?
-  source           String    @default("synthetic_ehr")
-
-  @@index([patientId, startDate])
-  @@index([drugClass])
-}
-
-model ClinicalNote {
-  id          String     @id @default(cuid())
-  patientId   String
-  patient     Patient    @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  encounterId String?
-  encounter   Encounter? @relation(fields: [encounterId], references: [id], onDelete: SetNull)
-  authoredAt  DateTime
-  authorRole  String     @default("rheumatologist")
-  language    String     @default("en") // en | sv
-  rawText     String
-  extractedAt DateTime?
-
-  extractedFacts ExtractedFact[]
-
-  @@index([patientId, authoredAt])
-}
-
-enum ConflictStatus {
-  NONE
-  CONFLICT
-  RESOLVED
-}
-
-model ExtractedFact {
-  id             String         @id @default(cuid())
-  patientId      String
-  patient        Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  noteId         String
-  note           ClinicalNote   @relation(fields: [noteId], references: [id], onDelete: Cascade)
-  factType       String         // medication_change | joint_count | symptom | adverse_event | plan
-  field          String
-  value          String
-  unit           String?
-  sourceSpanStart Int           @default(0)
-  sourceSpanEnd   Int           @default(0)
-  sourceQuote    String
-  confidence     Float          @default(0.8)
-  conflictStatus ConflictStatus @default(NONE)
-  conflictDetail String?
-  extractorModel String         @default("rule-fallback")
-  promptVersion  String         @default("v1")
-  createdAt      DateTime       @default(now())
-
-  @@index([patientId])
-  @@index([noteId])
-  @@index([conflictStatus])
-}
-
-enum FlagSeverity {
-  INFO
-  AMBER
-  RED
-}
-
-enum FlagStatus {
-  OPEN
-  ACKNOWLEDGED
-  DISMISSED
-}
-
-model ClinicalFlag {
-  id                   String       @id @default(cuid())
-  patientId            String
-  patient              Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  ruleId               String       // R1..R8
-  ruleVersion          String       // e.g. 1.0.0-draft
-  ruleName             String
-  ruleValidationStatus String       @default("draft_requires_clinical_validation")
-  severity             FlagSeverity
-  title                String
-  promptForReview      String       // Always framed as prompt for clinician review, never an instruction
-  citationKey          String
-  citationText         String
-  triggeringEventIds   String[]     @default([])
-  computedValues       Json         @default("{}")
-  status               FlagStatus   @default(OPEN)
-  reviewedById         String?
-  reviewedBy           User?        @relation("FlagReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
-  reviewedAt           DateTime?
-  reviewReason         String?
-  explanation          String?
-  explanationModel     String?
-  explanationPromptVer String?
-  evaluatedAt          DateTime     @default(now())
-
-  comments FlagComment[]
-
-  @@index([patientId, severity])
-  @@index([status, severity, evaluatedAt])
-  @@index([ruleId])
-}
-
-model FlagComment {
-  id        String       @id @default(cuid())
-  flagId    String
-  flag      ClinicalFlag @relation(fields: [flagId], references: [id], onDelete: Cascade)
-  authorId  String?
-  author    User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
-  body      String
-  createdAt DateTime     @default(now())
-
-  @@index([flagId, createdAt])
-}
-
-model PreVisitSummary {
-  id              String   @id @default(cuid())
-  patientId       String
-  patient         Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  markdown        String
-  claimsTotal     Int      @default(0)
-  claimsLinked    Int      @default(0)
-  claimsDropped   Int      @default(0)
-  sources         Json     @default("[]")
-  model           String
-  promptVersion   String   @default("v1")
-  guardrailPassed Boolean  @default(true)
-  createdById     String?
-  createdBy       User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt       DateTime @default(now())
-
-  @@index([patientId, createdAt])
-}
-
-model RiskPrediction {
-  id              String   @id @default(cuid())
-  patientId       String
-  patient         Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  modelVersion    String
-  flareRisk12m    Float
-  riskBand        String   // low | moderate | high
-  topContributors Json     @default("[]")
-  disclaimer      String   @default("Experimental — trained on synthetic data — not clinically valid.")
-  computedAt      DateTime @default(now())
-
-  @@index([patientId, computedAt])
+enum ChatRole {
+  USER
+  ASSISTANT
 }

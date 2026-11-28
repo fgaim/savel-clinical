@@ -10,12 +10,13 @@ import { redeemTicket } from '@/lib/login-ticket';
 import { RATE_LIMITS, hit } from '@/lib/rate-limit';
 import type { User } from '@/generated/prisma/client';
 
+/**
+ * Step 1 of sign-in: rate-limited password check. Returns the user when the password is right
+ * (whether or not two-factor is on); the caller decides whether a code step follows.
+ */
 export async function checkPassword(emailRaw: string, password: string, ip: string): Promise<User | 'rate_limited' | null> {
   const email = emailRaw.trim().toLowerCase();
-  const [ipOk, emailOk] = await Promise.all([
-    hit(`login:ip:${ip}`, RATE_LIMITS.loginIp),
-    hit(`login:email:${email}`, RATE_LIMITS.loginEmail),
-  ]);
+  const [ipOk, emailOk] = await Promise.all([hit(`login:ip:${ip}`, RATE_LIMITS.loginIp), hit(`login:email:${email}`, RATE_LIMITS.loginEmail)]);
   if (!ipOk || !emailOk) {
     await audit(null, 'user.login_rate_limited', `email:${email}`, { ip });
     return 'rate_limited';
@@ -42,6 +43,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       credentials: { email: {}, password: {}, ticket: {}, code: {} },
       async authorize(raw, request) {
         const ip = (request?.headers?.get('x-forwarded-for')?.split(',')[0] ?? 'unknown').trim();
+        // Step 2: a ticket from the password step plus an authenticator code.
         const code = CodeLogin.safeParse(raw);
         if (code.success) {
           const userId = redeemTicket(code.data.ticket);
@@ -54,6 +56,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           }
           return done(user);
         }
+        // Password only: never enough for an account with two-factor on.
         const pw = PasswordLogin.safeParse(raw);
         if (!pw.success) return null;
         const user = await checkPassword(pw.data.email, pw.data.password, ip);
