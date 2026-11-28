@@ -1,0 +1,423 @@
+// Savel Clinical — Database Schema (PostgreSQL 18 via Prisma 7)
+// Research prototype — synthetic data only — not for clinical use.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============== PLATFORM: USERS, RBAC & AUDIT ==============
+
+enum Role {
+  CLINICIAN
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String?
+  passwordHash String?
+  mfaSecret    String?
+  mfaEnabled   Boolean    @default(false)
+  timezone     String?
+  dateFormat   String     @default("iso")
+  timeFormat   String     @default("24")
+  role         Role       @default(CLINICIAN)
+  status       UserStatus @default(ACTIVE)
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  auditEntries      AuditLog[]
+  reviewedFlags     ClinicalFlag[]     @relation("FlagReviewedBy")
+  flagComments      FlagComment[]
+  chats             ChatConversation[]
+  preVisitSummaries PreVisitSummary[]
+}
+
+model AuditLog {
+  id      String   @id @default(cuid())
+  actorId String?
+  actor   User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action  String
+  target  String?
+  payload Json?
+  at      DateTime @default(now())
+
+  @@index([at])
+  @@index([target])
+  @@index([action])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model PromptOverride {
+  key       String   @id
+  template  String
+  version   Int      @default(1)
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+
+model LlmUsage {
+  id            String   @id @default(cuid())
+  agent         String
+  model         String
+  promptKey     String?
+  promptVersion String?
+  inputRef      String?
+  inputTokens   Int      @default(0)
+  outputTokens  Int      @default(0)
+  costUsd       Float    @default(0)
+  ms            Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([agent])
+  @@index([model])
+}
+
+// ============== PLATFORM: KNOWLEDGE BASE (EULAR, EMA, PUBMED) ==============
+
+enum KbSourceType {
+  EULAR_GUIDELINE
+  EMA_SMPC
+  PUBMED_ABSTRACT
+  CLINICAL_REFERENCE
+}
+
+enum KbStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+model KbDocument {
+  id              String       @id @default(cuid())
+  slug            String       @unique
+  title           String
+  sourceType      KbSourceType
+  citation        String
+  url             String?
+  license         String
+  reliabilityTier Int          @default(1)
+  publishedAt     DateTime?
+  status          KbStatus     @default(READY)
+  text            String       @default("")
+  metadata        Json         @default("{}")
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  chunks KbChunk[]
+
+  @@index([sourceType])
+  @@index([status])
+}
+
+model KbChunk {
+  id         String     @id @default(cuid())
+  documentId String
+  document   KbDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  ordinal    Int
+  section    String?
+  page       Int?
+  text       String
+
+  @@index([documentId])
+}
+
+// ============== PLATFORM: SOURCE-GROUNDED EVIDENCE Q&A ==============
+
+model ChatConversation {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patientId String?
+  patient   Patient?      @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  title     String        @default("Evidence Q&A")
+  citesJson Json          @default("[]")
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  messages ChatMessage[]
+
+  @@index([userId, updatedAt])
+  @@index([patientId])
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+}
+
+model ChatMessage {
+  id             String           @id @default(cuid())
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           ChatRole
+  content        String
+  model          String?
+  citations      Json             @default("[]")
+  createdAt      DateTime         @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+// ============== PLATFORM: EVALUATION RUNS ==============
+
+model EvalRun {
+  id          String   @id @default(cuid())
+  kind        String   @default("full") // rules | extraction | summary | qa | risk | full
+  model       String?
+  rulesVer    String?
+  passed      Boolean  @default(false)
+  metrics     Json
+  report      String
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([kind])
+}
+
+// ============== CLINICAL LAYER (FHIR-ALIGNED SYNTHETIC DATA) ==============
+
+model Patient {
+  id            String   @id @default(cuid())
+  syntheticId   String   @unique // e.g. SYN-RA-0001
+  givenName     String
+  familyName    String
+  birthDate     DateTime @db.Date
+  sex           String   // female | male
+  region        String   // Swedish region (e.g. Stockholm, Västra Götaland, Skåne)
+  diagnosisDate DateTime @db.Date
+  rfPositive    Boolean  @default(true)
+  acpaPositive  Boolean  @default(true)
+  comorbidities String[] @default([])
+  scenarioTag   String   @default("stable") // under_treated | tapering_candidate | flare_after_taper | safety_overdue | gc_exposure | data_gap | stable
+  syntheticSeed Int      @default(42)
+  /// Kept strictly separate from clinical logic; used only by evaluation harness.
+  groundTruth   Json     @default("{}")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  encounters        Encounter[]
+  observations      Observation[]
+  medications       MedicationStatement[]
+  notes             ClinicalNote[]
+  extractedFacts    ExtractedFact[]
+  flags             ClinicalFlag[]
+  preVisitSummaries PreVisitSummary[]
+  riskPredictions   RiskPrediction[]
+  chats             ChatConversation[]
+
+  @@index([region])
+  @@index([scenarioTag])
+}
+
+model Encounter {
+  id            String   @id @default(cuid())
+  patientId     String
+  patient       Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  occurredAt    DateTime
+  encounterType String   @default("outpatient_rheumatology") // outpatient_rheumatology | nurse_followup | telephone | lab_review
+  clinicianName String
+  location      String
+  summary       String?
+
+  observations Observation[]
+  notes        ClinicalNote[]
+
+  @@index([patientId, occurredAt])
+}
+
+model Observation {
+  id          String     @id @default(cuid())
+  patientId   String
+  patient     Patient    @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  encounterId String?
+  encounter   Encounter? @relation(fields: [encounterId], references: [id], onDelete: SetNull)
+  observedAt  DateTime
+  category    String     // disease_activity | pro | safety_lab
+  code        String     // DAS28-CRP | CDAI | TJC28 | SJC28 | PGA | CRP | ESR | HAQ-DI | PAIN-VAS | FATIGUE-VAS | CBC | ALT | CREATININE
+  valueNum    Float?
+  valueText   String?
+  unit        String?
+  source      String     @default("synthetic_ehr")
+  provenance  String     @default("structured_record")
+
+  @@index([patientId, observedAt])
+  @@index([patientId, code, observedAt])
+}
+
+model MedicationStatement {
+  id               String    @id @default(cuid())
+  patientId        String
+  patient          Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  drugName         String    // methotrexate | adalimumab | etanercept | tocilizumab | tofacitinib | prednisolone | ...
+  drugClass        String    // csDMARD | glucocorticoid | bDMARD | tsDMARD
+  dose             Float
+  doseUnit         String    // mg | mg/wk | mg/2wk | mg/day
+  frequency        String    // weekly | biweekly | daily | monthly | q6m
+  route            String    @default("oral") // oral | sc | iv
+  startDate        DateTime
+  endDate          DateTime?
+  status           String    @default("active") // active | tapered | stopped
+  isFullDose       Boolean   @default(true)
+  taperingReviewAt DateTime?
+  changeReason     String?
+  source           String    @default("synthetic_ehr")
+
+  @@index([patientId, startDate])
+  @@index([drugClass])
+}
+
+model ClinicalNote {
+  id          String     @id @default(cuid())
+  patientId   String
+  patient     Patient    @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  encounterId String?
+  encounter   Encounter? @relation(fields: [encounterId], references: [id], onDelete: SetNull)
+  authoredAt  DateTime
+  authorRole  String     @default("rheumatologist")
+  language    String     @default("en") // en | sv
+  rawText     String
+  extractedAt DateTime?
+
+  extractedFacts ExtractedFact[]
+
+  @@index([patientId, authoredAt])
+}
+
+enum ConflictStatus {
+  NONE
+  CONFLICT
+  RESOLVED
+}
+
+model ExtractedFact {
+  id             String         @id @default(cuid())
+  patientId      String
+  patient        Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  noteId         String
+  note           ClinicalNote   @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  factType       String         // medication_change | joint_count | symptom | adverse_event | plan
+  field          String
+  value          String
+  unit           String?
+  sourceSpanStart Int           @default(0)
+  sourceSpanEnd   Int           @default(0)
+  sourceQuote    String
+  confidence     Float          @default(0.8)
+  conflictStatus ConflictStatus @default(NONE)
+  conflictDetail String?
+  extractorModel String         @default("rule-fallback")
+  promptVersion  String         @default("v1")
+  createdAt      DateTime       @default(now())
+
+  @@index([patientId])
+  @@index([noteId])
+  @@index([conflictStatus])
+}
+
+enum FlagSeverity {
+  INFO
+  AMBER
+  RED
+}
+
+enum FlagStatus {
+  OPEN
+  ACKNOWLEDGED
+  DISMISSED
+}
+
+model ClinicalFlag {
+  id                   String       @id @default(cuid())
+  patientId            String
+  patient              Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  ruleId               String       // R1..R8
+  ruleVersion          String       // e.g. 1.0.0-draft
+  ruleName             String
+  ruleValidationStatus String       @default("draft_requires_clinical_validation")
+  severity             FlagSeverity
+  title                String
+  promptForReview      String       // Always framed as prompt for clinician review, never an instruction
+  citationKey          String
+  citationText         String
+  triggeringEventIds   String[]     @default([])
+  computedValues       Json         @default("{}")
+  status               FlagStatus   @default(OPEN)
+  reviewedById         String?
+  reviewedBy           User?        @relation("FlagReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt           DateTime?
+  reviewReason         String?
+  explanation          String?
+  explanationModel     String?
+  explanationPromptVer String?
+  evaluatedAt          DateTime     @default(now())
+
+  comments FlagComment[]
+
+  @@index([patientId, severity])
+  @@index([status, severity, evaluatedAt])
+  @@index([ruleId])
+}
+
+model FlagComment {
+  id        String       @id @default(cuid())
+  flagId    String
+  flag      ClinicalFlag @relation(fields: [flagId], references: [id], onDelete: Cascade)
+  authorId  String?
+  author    User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  body      String
+  createdAt DateTime     @default(now())
+
+  @@index([flagId, createdAt])
+}
+
+model PreVisitSummary {
+  id              String   @id @default(cuid())
+  patientId       String
+  patient         Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  markdown        String
+  claimsTotal     Int      @default(0)
+  claimsLinked    Int      @default(0)
+  claimsDropped   Int      @default(0)
+  sources         Json     @default("[]")
+  model           String
+  promptVersion   String   @default("v1")
+  guardrailPassed Boolean  @default(true)
+  createdById     String?
+  createdBy       User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now())
+
+  @@index([patientId, createdAt])
+}
+
+model RiskPrediction {
+  id              String   @id @default(cuid())
+  patientId       String
+  patient         Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  modelVersion    String
+  flareRisk12m    Float
+  riskBand        String   // low | moderate | high
+  topContributors Json     @default("[]")
+  disclaimer      String   @default("Experimental — trained on synthetic data — not clinically valid.")
+  computedAt      DateTime @default(now())
+
+  @@index([patientId, computedAt])
+}
