@@ -13,7 +13,7 @@ Every commit references its task ID (`C###`) and layer prefix (`[platform]`, `[c
 ## M0 — Base Fork, Provenance & Platform Infrastructure
 
 - [x] **C001** `[platform]` Fork `erena.fyi` base (`462c769`), strip unneeded services, add `PROVENANCE.md`, `REUSE_MAP.md`, `docker-compose*.yml` (ports `3200`/`92xx`), `lmguard/`, `weasyprint/`, `.env.example`, and GitHub Actions CI.
-- [x] **C002** `[platform]` Port and adapt generic platform core: NextAuth v5 + TOTP MFA, `CLINICIAN`/`ADMIN` RBAC, strict nonce CSP (`proxy.ts`), append-only `AuditLog`, LMGuard client (`lib/llm.ts`), prompt registry with code-locked guardrails (`lib/prompts.ts`), Postgres FTS retrieval (`lib/retrieval.ts`), multi-theme UI shell, and persistent prototype disclaimer banner.
+- [x] **C002** `[platform]` Port and adapt generic platform core: NextAuth v5 + TOTP MFA, `CLINICIAN`/`ADMIN` RBAC, strict nonce CSP (`proxy.ts`), append-only `AuditLog`, LMGuard client (`lib/llm.ts`), prompt registry with code-locked guardrails (`lib/prompts.ts`), Postgres FTS retrieval (`lib/retrieval.ts`), and multi-theme UI shell (persistent disclaimer banner later removed by owner decision, 2026-11-28).
 - [x] **C003** `[platform]` Define FHIR-aligned Prisma schema (`Patient`, `Encounter`, `Observation`, `MedicationStatement`, `ClinicalNote`, `ExtractedFact`, `ClinicalFlag`, `PreVisitSummary`, `RiskPrediction`, `KbDocument`, `EvalRun`, `AuditLog`) and initial SQL migration with `KbChunk` GIN full-text index.
 
 ## M1 — Synthetic Cohort & Longitudinal Patient Timeline

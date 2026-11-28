@@ -51,7 +51,7 @@ The prototype exists to:
 ### Non-goals
 
 - **No real patient data**, ever. Synthetic data only.
-- **No clinical use.** It is not a medical device and must not be presented as one. Every screen shows: *"Research prototype. Synthetic data. Not for clinical use."*
+- **No clinical use.** It is not a medical device and must not be presented as one. (Owner decision 2026-11-28: no persistent on-screen banner; exported documents carry a "Synthetic data. Not for clinical use." footnote.)
 - No treatment recommendations phrased as instructions. Flags are prompts for clinician review, e.g. "consider tapering review", never "reduce dose".
 - No integration with real hospital systems in this phase.
 
@@ -73,7 +73,7 @@ The prototype exists to:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ 5. Governance: audit log · rule/model versioning · banner   │
+│ 5. Governance: audit log · rule/model versioning           │
 ├──────────────────────────────────────────────────────────────┤
 │ 4. Application: worklist · patient timeline · flag detail   │
 │    · pre-visit summary · evidence Q&A                       │
@@ -190,7 +190,7 @@ Screens:
 6. **Rules viewer**: the active rules, thresholds and versions, with their validation status.
 7. **Evaluation dashboard**: see Section 5.
 
-Every screen carries the banner: *"Research prototype. Synthetic data. Not for clinical use."*
+Exported documents (e.g. pre-visit PDF) carry the footnote *"Synthetic data. Not for clinical use."* The persistent on-screen banner was removed by owner decision (2026-11-28).
 
 ### 4.8 Governance
 

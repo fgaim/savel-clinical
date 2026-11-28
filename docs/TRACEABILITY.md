@@ -4,7 +4,7 @@ Lightweight requirements → implementation → verification trace (first step t
 
 | Req ID | Spec Reference | Requirement Summary | Implementation | Verification |
 | --- | --- | --- | --- | --- |
-| REQ-01 | §1, §4.7 | Persistent non-clinical-use banner on every screen | `portal/components/prototype-banner.tsx`, `portal/app/layout.tsx` | Visual + root layout mount |
+| REQ-01 | §1, §4.7 | Non-clinical-use footnote on exported documents (on-screen banner removed by owner, 2026-11-28) | `portal/app/api/patients/[id]/summary/pdf/route.ts` | PDF render check |
 | REQ-02 | §2.1, §4.4 | Deterministic rules engine R1–R8 with zero LLM in flag decision path | `portal/clinical/rules/engine.ts`, `config/rules/ra-rules.v1.yaml` | `portal/__tests__/unit/rules-golden.test.ts` (8 golden rule suites) |
 | REQ-03 | §2.2, §4.4 | Every flag links to triggering event IDs, rule version, computed values, and citation | `portal/clinical/rules/engine.ts`, `portal/app/(app)/flags/[id]/page.tsx` | `rules-golden.test.ts` assertions on `triggeringEventIds`, `ruleVersion`, `citationKey` |
 | REQ-04 | §2.3 | Clinical thresholds, windows, and drug intervals in versioned config (marked unvalidated) | `config/rules/ra-rules.v1.yaml`, `config/drugs/ra-monitoring.v1.yaml`, `portal/clinical/config-loader.ts` | Zod schema validation on load + `/rules` UI viewer |

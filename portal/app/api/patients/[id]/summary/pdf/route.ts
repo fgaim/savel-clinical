@@ -18,17 +18,17 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 <html>
 <head><meta charset="utf-8"><style>
 body { font-family: system-ui, sans-serif; font-size: 11pt; color: #0f172a; margin: 28px; line-height: 1.5; }
-.banner { background: #fef3c7; border: 1px solid #f59e0b; color: #78350f; padding: 8px 12px; font-size: 9pt; font-weight: 600; margin-bottom: 18px; }
+.footnote { margin-top: 24px; padding-top: 6px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 8pt; }
 h1 { font-size: 16pt; margin: 0 0 4px; }
 .meta { color: #475569; font-size: 9.5pt; margin-bottom: 18px; }
 h3 { font-size: 12pt; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; margin-top: 16px; }
 a { color: #0f766e; text-decoration: none; }
 </style></head>
 <body>
-<div class="banner">Research prototype. Synthetic data. Not for clinical use.</div>
 <h1>Pre-Visit Summary: ${patient.givenName} ${patient.familyName} (${patient.syntheticId})</h1>
 <div class="meta">Region: ${patient.region} · Generated: ${summary.createdAt.toISOString().slice(0, 16)} UTC · Model: ${summary.model} · Source-linked claims: ${summary.claimsLinked}</div>
 ${bodyHtml}
+<div class="footnote">Synthetic data. Not for clinical use.</div>
 </body></html>`;
 
   try {

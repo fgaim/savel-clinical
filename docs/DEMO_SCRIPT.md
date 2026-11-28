@@ -12,7 +12,7 @@
 ## 10-Minute Walkthrough Script
 
 ### 1. Clinical Worklist (2 min) — `/worklist`
-- Point out the persistent amber disclaimer banner at the top of every screen.
+- Mention once that all data is synthetic and the prototype is not for clinical use.
 - Show the prioritized list sorted by severity (**Red · High Priority** → **Amber · Review** → **Green · Info**, always with text labels).
 - Filter by **Rule = R4** (*Candidate for tapering review*) and **Region = Stockholm**, then switch to **Rule = R3** (*Possible under-treatment*) and **Rule = R6** (*Safety labs overdue*).
 - Highlight the core design principle: **every flag is computed deterministically from structured data — no LLM is in the decision path.**

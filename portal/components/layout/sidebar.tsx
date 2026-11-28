@@ -15,7 +15,6 @@ import {
 import { ThemeMenu } from '@/components/theme-picker';
 import { Logo, Wordmark } from '@/components/logo';
 import { Avatar } from '@/components/avatar';
-import { PrototypeBanner } from '@/components/prototype-banner';
 
 export type NavCounts = { redFlags: number; amberFlags: number; conflicts: number };
 export type ShellUser = { name: string | null; email: string; role: string; image?: string | null };
@@ -265,8 +264,7 @@ export function AppShell({
       </aside>
 
       <div className={`min-h-screen transition-all duration-300 ${c ? 'md:pl-[52px]' : 'md:pl-64'}`}>
-        <PrototypeBanner />
-        <div className="sticky top-8 z-30 flex h-14 items-center border-b border-border bg-card px-4 md:hidden">
+        <div className="sticky top-0 z-30 flex h-14 items-center border-b border-border bg-card px-4 md:hidden">
           <button type="button" onClick={() => setMobileOpen(true)} className="-ml-2 mr-3 p-2" aria-label="Open menu"><Menu className="h-6 w-6" /></button>
           <Logo size={24} /><Wordmark className="ml-2" />
         </div>
