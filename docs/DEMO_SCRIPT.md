@@ -5,10 +5,12 @@ For partners, incubators, grant reviewers and investors. Every patient is synthe
 ## Before the demo (5 minutes, once)
 
 1. `docker compose up -d` and open <http://localhost:3200>.
-2. Sign in as **Jonas Ek (Admin)** → Admin → Synthetic data:
+2. Sign in with **your own admin account** (the sign-in page lists no demo accounts) → Admin → Synthetic data:
    - if the cohort is behind today, **Shift … days forward**;
    - **Prepare demo content** (pre-visit briefs, explanations, clinic brief, evaluation, about 5 minutes and well under a dollar with the default models).
 3. Optional, for a frozen demo: Admin → Configuration → Pipeline → **Demo mode: serve cached AI outputs**.
+
+Every role below is reached from **Demo personas** in the sidebar: *View as* a persona, and **Return to …** in the amber banner. Switches last up to 2 hours and are audited under your own account.
 
 ## The story
 
@@ -16,7 +18,7 @@ For partners, incubators, grant reviewers and investors. Every patient is synthe
 
 "A rheumatologist sees hundreds of patients who stay in care for life. The record is scattered; guidelines say when to escalate and when to consider tapering; knowing *which* patient needs that, and *when*, is the hard part."
 
-### 2. Monday morning (2 min) · sign in as **Dr. Astrid Lindholm**
+### 2. Monday morning (2 min) · view as **Dr. Astrid Lindholm**
 
 - **Today**: her visits, each with latest activity, open flags and a brief already prepared; new red flags; patient-reported data from the portal; overdue safety labs.
 - **⌘K**: type a name to jump to any patient or flag.
@@ -39,10 +41,10 @@ For partners, incubators, grant reviewers and investors. Every patient is synthe
 
 ### 6. Trust, governance and validation (1.5 min)
 
-- **Rules**: thresholds are versioned configuration. Draft a change (e.g. tapering review after 12 months instead of 6), see the diff and the **backtest** (flags added and removed; precision and recall against ground truth). Sign in as **Dr. Helena Engström (Clinical lead)** to approve: the two-person rule.
+- **Rules**: thresholds are versioned configuration. As a clinician, draft a change: either the shipped improvement (**Draft 1.1.0 from repository**: R3 reads DAS28-CRP and CDAI together; R4 tolerates one transient reading in a remission run) or your own (e.g. tapering review after 12 months instead of 6). Show the diff and the **backtest** (flags added and removed; precision and recall against ground truth). Then view as **Dr. Helena Engström (Clinical lead)** to approve: the two-person rule.
 - **Evaluation**: rules precision, recall and lead time against ground truth from the latent simulation; extraction baseline vs LLM; 100% of kept summary claims sourced; verifier catch rate on planted false claims; Q&A citation accuracy; cost per patient-month per model, including local models.
 
-### 7. The patient side (30 s) · sign in as the **patient** persona
+### 7. The patient side (30 s) · view as a **patient** persona
 
 - Their own timeline in plain language (English or Swedish), questionnaires and a symptom diary. No flags or risk scores. Their answers appear on the clinician's Today.
 

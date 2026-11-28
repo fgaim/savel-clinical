@@ -15,10 +15,10 @@ open http://localhost:3200
 ```
 
 The first start migrates the database and seeds:
-- the admin (`CLINICAL_ADMIN_EMAIL` / `CLINICAL_ADMIN_PASSWORD`), the synthetic care team and demo patients (password `CLINICAL_DEMO_PASSWORD`, default `savel-clinical-demo`), shown as one-click personas on the sign-in page;
+- the admin (`CLINICAL_ADMIN_EMAIL` / `CLINICAL_ADMIN_PASSWORD`, use an address outside the demo domain), plus the synthetic care team and demo patients on `@clinical.savel.ai`. These persona accounts have no password and are not listed anywhere before sign-in: signed-in staff open **Demo personas** in the sidebar to view the product as any role up to their own, for up to 2 hours. Set `CLINICAL_DEMO_PERSONAS=false` in real deployments;
 - **1,000 synthetic RA patients** simulated over 2–10 years each, with baseline note extraction and a first rules run.
 
-The worker then ingests the knowledge base (EULAR 2022 abstract, EMA product information, curated PubMed abstracts) and trains the experimental risk model. For a demo, sign in as the admin persona and use **Admin → Synthetic data → Prepare demo content**: it pre-generates pre-visit briefs, flag explanations, the clinic brief and an evaluation with the live models.
+The worker then ingests the knowledge base (EULAR 2022 abstract, EMA product information, curated PubMed abstracts) and trains the experimental risk model. For a demo, sign in with the admin account and use **Admin → Synthetic data → Prepare demo content**: it pre-generates pre-visit briefs, flag explanations, the clinic brief and an evaluation with the live models.
 
 ## Local Development & Tests
 

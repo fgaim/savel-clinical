@@ -16,6 +16,8 @@ Use this list during clinician walkthroughs and SRQ / hospital research discussi
 9. **Patient-reported instruments:** The portal uses simplified HAQ-DI and RAPID3 wording. Which validated Swedish versions and licences should replace them (and which does SRQ use)?
 10. **What patients should see:** The portal shows the patient's own DAS28 in plain language and their next blood-test window, never flags or risk. Is that the right line for patients and for MDR classification?
 11. **Who acts on what:** By default, monitoring flags (R6, R8) suggest a specialist nurse and treatment flags (R2–R5, R7) a rheumatologist. Does that match clinic workflow?
+12. **R3 v1.1, combining DAS28-CRP and CDAI:** v1.1 scores the latest visit as (DAS28-CRP − 3.2) + (CDAI − 10) / 7 and flags above 0.15, or above −0.4 when the previous visit was above target. Is a composite of two indices acceptable for a treat-to-target prompt, and is 7 CDAI points per DAS28 point a sensible scale?
+13. **R4 v1.1, transient readings:** Sustained remission now tolerates one reading in low activity (2.6–3.2) between remission readings, over at least 150 days. Does that match how clinicians judge "sustained"?
 
 ## Technical Risks Tracked
 
