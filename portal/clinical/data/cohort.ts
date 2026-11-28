@@ -133,6 +133,7 @@ export async function reanchorCohort(days: number, actorId: string | null) {
     const v = meta.value as { referenceDate: string };
     await prisma.setting.update({ where: { key: 'cohort.meta' }, data: { value: { ...(meta.value as object), referenceDate: shift(v.referenceDate) } } });
   }
+  await staffDemoClinic(new Map((await prisma.user.findMany({ where: { email: 'astrid.lindholm@clinical.savel.ai' }, select: { id: true } })).map((u) => ['clin-lindholm', u.id])));
   await audit(actorId, 'cohort.reanchor', 'patients:all', { days });
   return rows.length;
 }
@@ -179,4 +180,18 @@ export async function seedPatientReported(cohort: PatientTimelineSnapshot[], dem
   if (rows.length) await prisma.questionnaireResponse.createMany({ data: rows });
   if (obs.length) await prisma.observation.createMany({ data: obs });
   return rows.length;
+}
+
+/**
+ * The demo rheumatologist runs this week's outpatient clinic: she takes about half of the
+ * rheumatologist slots in the next three days (any primary clinician), so her Today looks like a
+ * real clinic day. Deterministic (hash of the appointment id).
+ */
+export async function staffDemoClinic(team: Map<string, string>) {
+  const astrid = team.get('clin-lindholm');
+  if (!astrid) return 0;
+  return prisma.$executeRawUnsafe(
+    `UPDATE "Appointment" SET "clinicianId" = $1 WHERE kind = 'rheumatologist' AND "startsAt" >= now() AND "startsAt" < now() + interval '3 days' AND ('x' || substr(md5(id), 1, 2))::bit(8)::int % 2 = 0`,
+    astrid,
+  );
 }

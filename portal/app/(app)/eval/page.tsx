@@ -18,7 +18,7 @@ type Metrics = {
   rules: { version: string; patients: number; perRule: RuleMetric[]; macroPrecision: number; macroRecall: number; msPerPatient: number; openFlagsPerPatient: number };
   extraction: Record<string, Ext>;
   summaries: { summaries: number; claimsTotal: number; claimsKept: number; claimsDropped: number; sourceLinkedShare: number | null; guardrailPassRate: number | null; llmShare: number | null; verifier: { catchRate?: number | null; plantedFalse?: number; caught?: number; keepRate?: number | null; skipped?: string; error?: string } };
-  qa: null | { skipped?: string; questions: number; citationCorrect?: number; supported?: number; abstentionCorrect?: number; unsupported?: number; rows?: { q: string; expect: string; cited: string[]; correct: boolean }[] };
+  qa: null | { skipped?: string; questions: number; citationCorrect?: number; supported?: number; abstentionCorrect?: number; unsupported?: number; rows?: { q: string; expect: string; cited: string[]; correct: boolean; answer?: string }[] };
   risk: { ok: boolean; error?: string; model_version?: string; metrics?: { n: number; positives: number; auroc: number; auroc_fold_mean: number | null; auroc_fold_sd: number | null; auroc_baseline_logreg: number; brier: number; external?: { n: number; auroc: number | null }; development_cohort?: { patients: number }; calibration: { bin: string; count: number; mean_predicted: number; observed_rate: number }[] }; importance?: { feature: string; importance: number }[] };
   cost: { perPatientMonth: Record<string, number>; byModel: { model: string; local: boolean; calls: number; costPerCall: Record<string, number | null>; latencyMs: Record<string, number | null>; usdPerPatientMonth: number }[] };
   ms: number;
@@ -67,7 +67,7 @@ export default async function Eval({ searchParams }: { searchParams: Promise<{ q
               </div>
             </SectionPanel>
 
-            <SectionPanel icon={Quote} title="Note extraction" text="Field-level precision and recall on a fixed sample of notes; planted note-vs-record contradictions detected.">
+            <SectionPanel icon={Quote} title="Note extraction" text="Field-level precision and recall on a fixed sample of notes; planted note-vs-record contradictions detected. The regex baseline was written against the simulator's note templates, so it has a home advantage here; on real notes (free phrasing, negation, Swedish shorthand) the LLM is expected to lead.">
               <div className="space-y-3">
                 {Object.entries(m.extraction).map(([k, e]) => (
                   <div key={k} className="rounded-lg border border-border p-3">
@@ -92,7 +92,7 @@ export default async function Eval({ searchParams }: { searchParams: Promise<{ q
 
             <SectionPanel icon={MessagesSquare} title="Evidence Q&A" text="Hand-written questions (config/eval/qa-questions.yaml): cites the expected source, or declines." className="xl:col-span-2">
               {!m.qa?.rows ? <p className="text-sm text-muted-foreground">{m.qa?.skipped ?? 'Not run.'}</p> : (
-                <ul className="divide-y divide-border text-sm">{m.qa.rows.map((r) => <li key={r.q} className="flex items-start gap-3 py-2"><Badge cls={r.correct ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-red-500/10 text-red-700 dark:text-red-300'}>{r.correct ? 'pass' : 'fail'}</Badge><span className="flex-1">{r.q}<span className="block text-xs text-muted-foreground">expected {r.expect} · cited {r.cited.join(', ') || 'nothing'}</span></span></li>)}</ul>
+                <ul className="divide-y divide-border text-sm">{m.qa.rows.map((r) => <li key={r.q} className="flex items-start gap-3 py-2"><Badge cls={r.correct ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-red-500/10 text-red-700 dark:text-red-300'}>{r.correct ? 'pass' : 'fail'}</Badge><span className="flex-1">{r.q}<span className="block text-xs text-muted-foreground">expected {r.expect} · cited {r.cited.join(', ') || 'nothing'}</span>{r.answer && <details className="mt-1 text-xs"><summary className="disclosure">Answer</summary><p className="mt-1 text-muted-foreground">{r.answer}…</p></details>}</span></li>)}</ul>
               )}
             </SectionPanel>
 

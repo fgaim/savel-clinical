@@ -10,7 +10,7 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '../lib/prisma';
 import { simulateCohort } from '../clinical/synthetic/simulator';
-import { ensureCareTeam, ensureDemoPatients, seedPatientReported, writeCohort } from '../clinical/data/cohort';
+import { ensureCareTeam, ensureDemoPatients, seedPatientReported, staffDemoClinic, writeCohort } from '../clinical/data/cohort';
 import { ensureRuleSets } from '../clinical/rules/active';
 import { runRules } from '../clinical/rules/run';
 import { extractBaselineFor } from '../clinical/extraction/run';
@@ -40,6 +40,7 @@ async function main() {
     const cohort = simulateCohort({ size, seed: cfg.default_seed, referenceDate });
     await writeCohort(cohort, { seed: cfg.default_seed, size, referenceDate }, team);
     const demo = await ensureDemoPatients(cohort);
+    await staffDemoClinic(team);
     console.log(`seed: ${size} synthetic patients written in ${Math.round((Date.now() - t0) / 1000)}s; demo patients ${demo.map((d) => d.email).join(', ')}`);
     const pros = await seedPatientReported(cohort, demo.map((d) => d.patientId));
     console.log(`seed: ${pros} patient-reported submissions`);

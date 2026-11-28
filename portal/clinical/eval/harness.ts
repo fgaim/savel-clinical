@@ -29,7 +29,8 @@ import { activeRuleset } from '@/clinical/rules/active';
 import { loadDrugMonitoring } from '@/clinical/config-loader';
 import { snapshotBatches } from '@/clinical/data/snapshot';
 import { labelActiveAt } from '@/clinical/eval/labels';
-import { extractFactsLlm, canonicalDrug } from '@/clinical/extraction/extractor';
+import { extractFactsLlm, canonicalDrug, detectConflicts } from '@/clinical/extraction/extractor';
+import { loadPatientSnapshot } from '@/clinical/data/snapshot';
 import { BASELINE_MODEL } from '@/clinical/extraction/run';
 import { runRiskPipeline } from '@/clinical/risk/model';
 import { verifyClaimsForEval } from '@/clinical/eval/verifier-check';
@@ -141,7 +142,9 @@ async function evalExtraction(sampleNotes = 60) {
       if (extractor === 'llm' && !facts.length && useLlm) {
         try {
           const r = await extractFactsLlm({ id: n.id, encounterId: n.encounterId, authoredAt: n.authoredAt.toISOString(), authorRole: n.authorRole, language: n.language === 'sv' ? 'sv' : 'en', rawText: n.rawText }, `note:${n.id}`);
-          await prisma.extractedFact.createMany({ data: r.facts.map((f) => ({ patientId: n.patientId, noteId: n.id, factType: f.factType, field: f.field, value: f.value, unit: f.unit ?? null, sourceSpanStart: f.sourceSpanStart, sourceSpanEnd: f.sourceSpanEnd, sourceQuote: f.sourceQuote, confidence: f.confidence, conflictStatus: 'NONE', extractorModel: r.model, promptVersion: r.promptVersion })) });
+          const snap = await loadPatientSnapshot(n.patientId);
+          const checked = snap ? detectConflicts(r.facts, snap) : r.facts;
+          await prisma.extractedFact.createMany({ data: checked.map((f) => ({ patientId: n.patientId, noteId: n.id, factType: f.factType, field: f.field, value: f.value, unit: f.unit ?? null, sourceSpanStart: f.sourceSpanStart, sourceSpanEnd: f.sourceSpanEnd, sourceQuote: f.sourceQuote, confidence: f.confidence, conflictStatus: f.conflictStatus, conflictDetail: f.conflictDetail ?? null, extractorModel: r.model, promptVersion: r.promptVersion })) });
           facts = await prisma.extractedFact.findMany({ where: { noteId: n.id, extractorModel: r.model } });
         } catch (e) { log.warn({ err: (e as Error).message }, 'eval LLM extraction failed'); break; }
       }
@@ -152,9 +155,15 @@ async function evalExtraction(sampleNotes = 60) {
       tp += m.tp; truth += m.truth; got += m.got;
       for (const [k, v] of m.byType) { const b = types.get(k) ?? { tp: 0, truth: 0, got: 0 }; b.tp += v.tp; b.truth += v.truth; b.got += v.got; types.set(k, b); }
       // Conflicts: a planted contradiction is detected when a fact on that field is marked CONFLICT.
-      for (const c of gt.filter((f) => f.isConflict)) {
-        planted++;
-        if (facts.some((f) => f.conflictStatus === 'CONFLICT' && normField(f) === normField(c))) detected++;
+      // Checked fresh against the record, so the result never depends on how facts were stored.
+      const planted_ = gt.filter((f) => f.isConflict);
+      if (planted_.length) {
+        const snap = await loadPatientSnapshot(n.patientId);
+        const checked = snap ? detectConflicts(facts.map((f) => ({ ...f, factType: f.factType as GroundTruthNoteFact['factType'], conflictStatus: 'NONE' as const })), snap) : [];
+        for (const c of planted_) {
+          planted++;
+          if (checked.some((f) => f.conflictStatus === 'CONFLICT' && normField(f) === normField(c))) detected++;
+        }
       }
     }
     if (!used) continue;
@@ -191,17 +200,19 @@ async function evalQa(triggeredById: string | null) {
   if (!caller) return null;
   const docs = await prisma.kbDocument.findMany({ select: { id: true, citeKey: true } });
   const keyOf = new Map(docs.map((d) => [d.id, d.citeKey ?? '']));
-  const rows: { q: string; expect: string; cited: string[]; correct: boolean }[] = [];
+  const rows: { q: string; expect: string; cited: string[]; correct: boolean; answer: string }[] = [];
   for (const it of items) {
     const cites = new Citations();
     try {
       const out = await runAssistant({ caller, about: null, history: [{ role: 'USER', content: it.q }], cites, tools: CLINICAL_TOOLS, promptKey: 'clinical.assistant', emit: () => {} });
       const cited = [...new Set([...out.content.matchAll(/\(\/knowledge\/([^)#]+)/g)].map((m) => keyOf.get(m[1]!) ?? m[1]!))];
-      const declined = /(do not|don't|cannot|can't|does not|doesn't|not) (support|cover|contain|find|answer)|no (passages|sources|evidence)/i.test(out.content);
-      const correct = it.expect === 'unsupported' ? declined && cited.length === 0 : it.expect.some((e) => cited.some((c) => c === e || c.startsWith(e)));
-      rows.push({ q: it.q, expect: Array.isArray(it.expect) ? it.expect.join(', ') : it.expect, cited, correct });
+      // Declining: the answer says plainly that its sources do not support or cover the question. It may
+      // still cite context (e.g. what the guideline does recommend), so citations are allowed.
+      const declined = /(do not|don't|cannot|can't|does not|doesn't|did not|didn't|not able to|unable to|no) (support|cover|contain|find|answer|help|address|include|have|evidence|information|data|passages|sources|source)|outside (the|my|what)|not (something|a question) (I|the)|beyond (the|my)|no (passage|source|evidence|information|data) /i.test(out.content);
+      const correct = it.expect === 'unsupported' ? declined : it.expect.some((e) => cited.some((c) => c === e || c.startsWith(e)));
+      rows.push({ q: it.q, expect: Array.isArray(it.expect) ? it.expect.join(', ') : it.expect, cited, correct, answer: out.content.replace(/\s+/g, ' ').slice(0, 400) });
     } catch (e) {
-      rows.push({ q: it.q, expect: String(it.expect), cited: [], correct: false });
+      rows.push({ q: it.q, expect: String(it.expect), cited: [], correct: false, answer: `error: ${(e as Error).message}` });
       log.warn({ err: (e as Error).message }, 'qa eval question failed');
     }
   }

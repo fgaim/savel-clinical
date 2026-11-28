@@ -4,7 +4,7 @@
  */
 import { audit } from '@/lib/audit';
 import { simulateCohort } from '@/clinical/synthetic/simulator';
-import { ensureCareTeam, ensureDemoPatients, seedPatientReported, wipeCohort, writeCohort } from '@/clinical/data/cohort';
+import { ensureCareTeam, ensureDemoPatients, seedPatientReported, staffDemoClinic, wipeCohort, writeCohort } from '@/clinical/data/cohort';
 import { extractBaselineFor } from '@/clinical/extraction/run';
 import { runRules } from '@/clinical/rules/run';
 import { runRiskPipeline } from '@/clinical/risk/model';
@@ -18,6 +18,7 @@ export async function regenerateCohort(job: { size: number; seed: number; userId
   const team = await ensureCareTeam();
   await writeCohort(cohort, { seed: job.seed, size: job.size, referenceDate }, team);
   const demo = await ensureDemoPatients(cohort);
+  await staffDemoClinic(team);
   await seedPatientReported(cohort, demo.map((d) => d.patientId));
   progress?.({ step: 'extracting' });
   const facts = await extractBaselineFor(cohort);
