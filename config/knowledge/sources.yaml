@@ -1,0 +1,66 @@
+# Savel Clinical — Public Clinical Knowledge Sources
+# Public sources only; license terms recorded per source (Section 4.3).
+
+sources:
+  - slug: eular-ra-2022
+    title: "EULAR recommendations for the management of rheumatoid arthritis with synthetic and biological DMARDs: 2022 update"
+    source_type: EULAR_GUIDELINE
+    citation: "Smolen JS, Landewé RBM, Bergstra SA, et al. Ann Rheum Dis. 2023;82(1):3-18."
+    url: "https://ard.bmj.com/content/82/1/3"
+    license: "Open Access (CC BY-NC 4.0) — summary excerpts of published recommendations"
+    reliability_tier: 1
+    published_at: "2023-01-01"
+
+  - slug: ema-smpc-methotrexate
+    title: "EMA Product Information Summary: Methotrexate in Rheumatoid Arthritis"
+    source_type: EMA_SMPC
+    citation: "European Medicines Agency (EMA) Summary of Product Characteristics — Methotrexate (rheumatology indication)."
+    url: "https://www.ema.europa.eu/en/medicines"
+    license: "EMA Public Document — © European Medicines Agency, reproduction authorised with acknowledgement"
+    reliability_tier: 1
+    published_at: "2024-06-01"
+
+  - slug: ema-epar-adalimumab
+    title: "EMA EPAR/SmPC Summary: Adalimumab (TNF-alpha inhibitor)"
+    source_type: EMA_SMPC
+    citation: "EMA EPAR/SmPC — Adalimumab (Humira / biosimilars), Rheumatoid Arthritis."
+    url: "https://www.ema.europa.eu/en/medicines/human/EPAR/humira"
+    license: "EMA Public Document — © European Medicines Agency"
+    reliability_tier: 1
+    published_at: "2024-09-01"
+
+  - slug: ema-epar-tocilizumab
+    title: "EMA EPAR/SmPC Summary: Tocilizumab (IL-6 receptor antagonist)"
+    source_type: EMA_SMPC
+    citation: "EMA EPAR/SmPC — Tocilizumab (RoActemra), Rheumatoid Arthritis."
+    url: "https://www.ema.europa.eu/en/medicines/human/EPAR/roactemra"
+    license: "EMA Public Document — © European Medicines Agency"
+    reliability_tier: 1
+    published_at: "2024-09-01"
+
+  - slug: ema-epar-jak-inhibitors
+    title: "EMA PRAC/EPAR Safety Recommendations: JAK Inhibitors (Tofacitinib, Baricitinib, Upadacitinib)"
+    source_type: EMA_SMPC
+    citation: "EMA Article 20 referral & SmPC updates — Janus kinase inhibitors in chronic inflammatory disorders (2023)."
+    url: "https://www.ema.europa.eu/en/medicines/human/referrals/janus-kinase-inhibitors-jaki"
+    license: "EMA Public Document — © European Medicines Agency"
+    reliability_tier: 1
+    published_at: "2023-03-10"
+
+  - slug: pubmed-tapering-ra
+    title: "Curated PubMed Evidence: Tapering bDMARDs/tsDMARDs in Sustained Remission RA"
+    source_type: PUBMED_ABSTRACT
+    citation: "PubMed curated synthesis (TApering strategies in Rheumatoid Arthritis, TARA / RETRO / ARCTIC REWIND trials)."
+    url: "https://pubmed.ncbi.nlm.nih.gov/"
+    license: "PubMed / NCBI Public Metadata & Abstract Synthesis"
+    reliability_tier: 2
+    published_at: "2024-01-15"
+
+  - slug: pubmed-treat-to-target
+    title: "Curated PubMed Evidence: Treat-to-Target and Glucocorticoid Bridging in RA"
+    source_type: PUBMED_ABSTRACT
+    citation: "PubMed curated synthesis (TICORA, BeSt, GLORIA trials on tight control and glucocorticoid tapering)."
+    url: "https://pubmed.ncbi.nlm.nih.gov/"
+    license: "PubMed / NCBI Public Metadata & Abstract Synthesis"
+    reliability_tier: 2
+    published_at: "2024-03-01"

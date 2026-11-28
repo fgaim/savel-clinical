@@ -1,0 +1,133 @@
+# Savel Clinical — Rheumatoid Arthritis Rules Configuration
+# Status: DRAFT — REQUIRES CLINICAL VALIDATION
+# All thresholds, time windows, and messages are versioned configuration, never hardcoded.
+
+ruleset:
+  id: ra-longitudinal-monitoring
+  version: "1.0.0-draft"
+  validation_status: draft_requires_clinical_validation
+  disease: rheumatoid_arthritis
+  last_updated: "2026-11-28"
+  note: "Default cut-offs follow published EULAR/ACR concepts and MUST be validated by a clinical rheumatology expert before any real-world use."
+
+rules:
+  - id: R1
+    version: "1.0.0-draft"
+    name: "Disease activity category"
+    validation_status: draft_requires_clinical_validation
+    severity: INFO
+    description: "Classifies current disease activity from latest DAS28-CRP or CDAI."
+    citation_key: EULAR-2022-REC1
+    citation_text: "EULAR 2022 RA Management Recommendations (Smolen et al., Ann Rheum Dis 2023): Treat-to-target remission/low disease activity thresholds."
+    thresholds:
+      das28_crp:
+        remission_lt: 2.6
+        low_lte: 3.2
+        moderate_lte: 5.1
+      cdai:
+        remission_lte: 2.8
+        low_lte: 10.0
+        moderate_lte: 22.0
+    prompt_template: "Current disease activity category: {{category}} (latest {{metric}} = {{value}})."
+
+  - id: R2
+    version: "1.0.0-draft"
+    name: "Treat-to-target: no improvement within 3 months"
+    validation_status: draft_requires_clinical_validation
+    severity: AMBER
+    description: "No meaningful disease activity improvement within ~3 months of starting or changing DMARD therapy."
+    citation_key: EULAR-2022-REC3
+    citation_text: "EULAR 2022 Recommendation 3: If there is no improvement by at most 3 months after start of treatment, therapy should be adjusted."
+    windows:
+      min_days_since_change: 75
+      max_days_since_change: 180
+      baseline_lookback_days: 45
+    thresholds:
+      min_das28_drop: 0.6
+      min_cdai_drop: 4.5
+      active_das28_gt: 3.2
+    prompt_template: "Review treatment: no meaningful improvement detected ~3 months after starting/changing {{drug}} (DAS28-CRP {{baseline}} -> {{current}})."
+
+  - id: R3
+    version: "1.0.0-draft"
+    name: "Treat-to-target: target not reached by 6 months"
+    validation_status: draft_requires_clinical_validation
+    severity: RED
+    description: "Patient remains at moderate or high disease activity >= 6 months after starting or changing DMARD therapy."
+    citation_key: EULAR-2022-REC3
+    citation_text: "EULAR 2022 Recommendation 3: If target (remission or low disease activity) has not been reached by 6 months, therapy should be adjusted."
+    windows:
+      min_days_since_change: 165
+    thresholds:
+      target_das28_lte: 3.2
+      target_cdai_lte: 10.0
+    prompt_template: "Possible under-treatment — consider treatment review: target not reached >= 6 months on {{drug}} (latest DAS28-CRP {{current}})."
+
+  - id: R4
+    version: "1.0.0-draft"
+    name: "Sustained remission on full-dose advanced therapy"
+    validation_status: draft_requires_clinical_validation
+    severity: AMBER
+    description: "Sustained remission for >= 6 months on a full-dose bDMARD or tsDMARD with no tapering review recorded."
+    citation_key: EULAR-2022-REC10
+    citation_text: "EULAR 2022 Recommendation 10: If a patient is in persistent remission after tapering glucocorticoids, clinicians may consider tapering bDMARD/tsDMARD."
+    windows:
+      min_remission_months: 6
+      min_remission_visits: 2
+      tapering_review_grace_months: 12
+    thresholds:
+      remission_das28_lt: 2.6
+      remission_cdai_lte: 2.8
+    target_drug_classes:
+      - bDMARD
+      - tsDMARD
+    prompt_template: "Candidate for tapering review: sustained remission for {{months}} months on full-dose {{drug}} with no recent tapering review documented."
+
+  - id: R5
+    version: "1.0.0-draft"
+    name: "Prolonged glucocorticoid exposure"
+    validation_status: draft_requires_clinical_validation
+    severity: AMBER
+    description: "Ongoing systemic glucocorticoid therapy beyond 90 days."
+    citation_key: EULAR-2022-REC6
+    citation_text: "EULAR 2022 Recommendation 6: Short-term glucocorticoids should be tapered and discontinued as rapidly as clinically feasible (typically within 3 months)."
+    windows:
+      max_duration_days: 90
+    prompt_template: "Consider glucocorticoid taper review: ongoing {{drug}} ({{dose}} {{unit}}) for {{days}} days."
+
+  - id: R6
+    version: "1.0.0-draft"
+    name: "Safety monitoring labs overdue"
+    validation_status: draft_requires_clinical_validation
+    severity: RED
+    description: "Required routine safety blood tests (CBC, ALT, creatinine) are overdue for current DMARD therapy."
+    citation_key: EMA-SMPC-SAFETY
+    citation_text: "EMA SmPC & national rheumatology monitoring guidance: periodic hematology, hepatic, and renal lab monitoring on DMARDs/JAKi."
+    prompt_template: "Safety labs overdue for {{drug}}: missing {{missing_labs}} beyond {{interval_days}}-day monitoring interval."
+
+  - id: R7
+    version: "1.0.0-draft"
+    name: "Possible flare after dose taper"
+    validation_status: draft_requires_clinical_validation
+    severity: RED
+    description: "Rise in disease activity category (or DAS28-CRP increase >= 0.6 into active range) within 180 days after a dose reduction."
+    citation_key: EULAR-2022-REC10
+    citation_text: "EULAR 2022 tapering follow-up: monitor closely after dose reduction and promptly review upon flare."
+    windows:
+      post_taper_days: 180
+    thresholds:
+      min_das28_rise: 0.6
+      flare_das28_gte: 2.6
+    prompt_template: "Possible flare after taper of {{drug}}: disease activity rose from {{pre_das28}} to {{post_das28}} within {{days}} days of dose reduction."
+
+  - id: R8
+    version: "1.0.0-draft"
+    name: "Missing follow-up disease-activity data"
+    validation_status: draft_requires_clinical_validation
+    severity: AMBER
+    description: "No structured disease-activity measure (DAS28-CRP or CDAI) recorded for more than 7 months."
+    citation_key: EULAR-2022-REC2
+    citation_text: "EULAR 2022 Recommendation 2: Monitoring should be frequent in active disease (every 1–3 months) and regular (every 6 months) in stable remission."
+    windows:
+      max_gap_days: 210
+    prompt_template: "Missing follow-up data: {{days}} days since last structured disease-activity score."

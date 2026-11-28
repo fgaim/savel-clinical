@@ -1,0 +1,67 @@
+# Savel Clinical — Per-Drug Safety Monitoring Intervals
+# Status: DRAFT — REQUIRES CLINICAL VALIDATION (verify against Swedish SRQ/regional clinic protocols)
+
+version: "1.0.0-draft"
+validation_status: draft_requires_clinical_validation
+
+drugs:
+  methotrexate:
+    drug_class: csDMARD
+    interval_days: 90
+    required_labs: [CBC, ALT, CREATININE]
+    citation: "EMA SmPC / Swedish rheumatology monitoring guidance for methotrexate (CBC, ALT, creatinine every 3 months in stable maintenance)."
+  leflunomide:
+    drug_class: csDMARD
+    interval_days: 90
+    required_labs: [CBC, ALT]
+    citation: "EMA SmPC (Arava/leflunomide): ALT and CBC every 2–3 months during maintenance."
+  sulfasalazine:
+    drug_class: csDMARD
+    interval_days: 90
+    required_labs: [CBC, ALT]
+    citation: "Standard csDMARD monitoring: CBC and liver enzymes every 3 months in first year, then per local protocol."
+  hydroxychloroquine:
+    drug_class: csDMARD
+    interval_days: 365
+    required_labs: [CBC]
+    citation: "Minimal routine blood monitoring; periodic clinical/ophthalmologic review."
+  adalimumab:
+    drug_class: bDMARD
+    interval_days: 180
+    required_labs: [CBC, ALT]
+    citation: "EMA EPAR/SmPC (adalimumab): periodic CBC and liver panel monitoring (typically every 3–6 months)."
+  etanercept:
+    drug_class: bDMARD
+    interval_days: 180
+    required_labs: [CBC, ALT]
+    citation: "EMA EPAR/SmPC (etanercept): periodic CBC and liver panel monitoring."
+  tocilizumab:
+    drug_class: bDMARD
+    interval_days: 90
+    required_labs: [CBC, ALT]
+    citation: "EMA EPAR/SmPC (RoActemra/tocilizumab): neutrophils, platelets, and hepatic transaminases every 4–8 weeks initially, then every 3 months."
+  abatacept:
+    drug_class: bDMARD
+    interval_days: 180
+    required_labs: [CBC, ALT]
+    citation: "EMA EPAR/SmPC (Orencia/abatacept): periodic routine monitoring."
+  rituximab:
+    drug_class: bDMARD
+    interval_days: 180
+    required_labs: [CBC]
+    citation: "EMA EPAR/SmPC (MabThera/rituximab): CBC prior to each course / every 6 months."
+  tofacitinib:
+    drug_class: tsDMARD
+    interval_days: 90
+    required_labs: [CBC, ALT, CREATININE]
+    citation: "EMA EPAR/SmPC (Xeljanz/tofacitinib): lymphocytes, neutrophils, hemoglobin, liver enzymes every 3 months."
+  baricitinib:
+    drug_class: tsDMARD
+    interval_days: 90
+    required_labs: [CBC, ALT, CREATININE]
+    citation: "EMA EPAR/SmPC (Olumiant/baricitinib): CBC, hepatic transaminases, renal function every 3 months."
+  upadacitinib:
+    drug_class: tsDMARD
+    interval_days: 90
+    required_labs: [CBC, ALT]
+    citation: "EMA EPAR/SmPC (Rinvoq/upadacitinib): CBC and liver enzymes periodically (3 months)."

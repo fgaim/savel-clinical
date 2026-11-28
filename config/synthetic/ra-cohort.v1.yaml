@@ -1,0 +1,34 @@
+# Savel Clinical — Synthetic RA Cohort Parameters
+# Status: DRAFT — TO BE VALIDATED BY A CLINICAL EXPERT
+# Synthetic data only; never use real patient data.
+
+version: "1.0.0-draft"
+validation_status: draft_requires_clinical_validation
+default_seed: 20261128
+default_cohort_size: 200
+followup_years_min: 2
+followup_years_max: 8
+
+regions:
+  - Stockholm
+  - Västra Götaland
+  - Skåne
+  - Uppsala
+  - Östergötland
+  - Västerbotten
+
+scenario_weights:
+  stable_remission: 0.24
+  under_treated: 0.20
+  tapering_candidate: 0.18
+  flare_after_taper: 0.12
+  safety_overdue: 0.10
+  gc_exposure: 0.08
+  data_gap: 0.08
+
+realism_parameters:
+  female_share: 0.72
+  rf_positive_share: 0.68
+  acpa_positive_share: 0.65
+  note_conflict_rate: 0.12
+  swedish_note_share: 0.20
