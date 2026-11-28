@@ -1,0 +1,13 @@
+[project]
+name = "savel-clinical-py"
+version = "0.1.0"
+description = "Savel Clinical Python sidecar: PubMed NCBI ingestion and experimental synthetic risk model"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "httpx>=0.28.0",
+    "pydantic>=2.10.0",
+    "numpy>=2.1.0",
+    "scikit-learn>=1.5.0",
+]
