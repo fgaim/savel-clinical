@@ -8,7 +8,7 @@ import { Toast } from '@/components/toast';
 import { SubmitButton } from '@/components/submit-button';
 import { activeRuleset } from '@/clinical/rules/active';
 import { createRuleDraft, runRulesNow } from '@/clinical/actions';
-import { loadDrugMonitoring } from '@/clinical/config-loader';
+import { loadDrugMonitoring, parseRulesetYaml, defaultRulesetYaml } from '@/clinical/config-loader';
 import { drugLabel } from '@/clinical/format';
 
 export const metadata = { title: 'Rules' };
@@ -25,6 +25,7 @@ export default async function Rules({ searchParams }: { searchParams: Promise<{ 
   ]);
   const dm = loadDrugMonitoring();
   const clinician = hasRole(user.role, 'CLINICIAN');
+  const repo = (() => { try { return parseRulesetYaml(defaultRulesetYaml()).ruleset; } catch { return null; } })();
   return (
     <>
       <PageHeader title="Rules" subtitle="The deterministic rules behind every flag. Thresholds and windows are versioned configuration: a clinician drafts a change, backtests it on the cohort, and a clinical lead approves it. No LLM computes a flag." icon={Scale}>
@@ -32,6 +33,13 @@ export default async function Rules({ searchParams }: { searchParams: Promise<{ 
         {clinician && <form action={createRuleDraft}><SubmitButton className="btn btn-primary" pendingText="Creating…"><Plus className="h-4 w-4" />Draft a new version</SubmitButton></form>}
       </PageHeader>
       {sp.queued && <Toast variant="info">The rules are re-running over the whole cohort.</Toast>}
+      {clinician && repo && !versions.some((v) => v.version === repo.version) && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
+          <Scale className="h-4 w-4 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1"><span className="font-medium">Repository configuration {repo.version} is available.</span> {repo.change_note ?? ''} It is not active until it is backtested and approved by a clinical lead.</span>
+          <form action={createRuleDraft}><input type="hidden" name="source" value="repository" /><SubmitButton className="btn" pendingText="Creating…"><Plus className="h-4 w-4" />Draft {repo.version}</SubmitButton></form>
+        </div>
+      )}
       <div className="mb-6 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-4 text-sm">
         <span className="font-medium">Active: {active.config.ruleset.id} {active.version}</span><ValidationBadge validated={active.validated} />
         <span className="text-muted-foreground">· {active.config.ruleset.note}</span>

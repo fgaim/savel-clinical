@@ -4,11 +4,12 @@
 
 ruleset:
   id: ra-longitudinal-monitoring
-  version: "1.0.0-draft"
+  version: "1.1.0-draft"
   validation_status: draft_requires_clinical_validation
   disease: rheumatoid_arthritis
   last_updated: "2026-11-28"
   note: "Default cut-offs follow published EULAR/ACR concepts and MUST be validated by a clinical rheumatology expert before any real-world use."
+  change_note: "R3 judges the latest visit on DAS28-CRP and CDAI together and counts a borderline visit only when the previous visit was above target, so one noisy index does not decide alone. R4 tolerates one transient low-activity reading inside a remission run and measures the run in days (150), so one noisy visit no longer resets sustained remission."
 
 rules:
   - id: R1
@@ -49,35 +50,42 @@ rules:
     prompt_template: "Review treatment: no meaningful improvement detected ~3 months after starting/changing {{drug}} (DAS28-CRP {{baseline}} -> {{current}})."
 
   - id: R3
-    version: "1.0.0-draft"
+    version: "1.1.0-draft"
     name: "Treat-to-target: target not reached by 6 months"
     validation_status: draft_requires_clinical_validation
     severity: RED
-    description: "Patient remains at moderate or high disease activity >= 6 months after starting or changing DMARD therapy."
+    description: "Patient remains at moderate or high disease activity >= 6 months after starting or changing DMARD therapy. The latest visit is judged on DAS28-CRP and CDAI together (distance from each low-activity cut-off, CDAI scaled to DAS28 points); a borderline visit counts when the previous visit was above target."
     citation_key: EULAR-2022-T2T
     citation_text: "EULAR 2022 update (Smolen et al., Ann Rheum Dis 2023): if the target (remission or low disease activity) is not reached within 3-6 months, treatment should be adjusted. Recommendation wording and numbering to be verified against the publication."
     windows:
       min_days_since_change: 165
+      confirm_lookback_days: 200
     thresholds:
       target_das28_lte: 3.2
       target_cdai_lte: 10.0
-    prompt_template: "Possible under-treatment — consider treatment review: target not reached >= 6 months on {{drug}} (latest DAS28-CRP {{current}})."
+      cdai_points_per_das28: 7
+      combined_margin: 0.15
+      borderline_margin: -0.4
+    prompt_template: "Possible under-treatment — consider treatment review: target not reached >= 6 months on {{drug}} (latest DAS28-CRP {{current}}, CDAI {{cdai}})."
 
   - id: R4
-    version: "1.0.0-draft"
+    version: "1.1.0-draft"
     name: "Sustained remission on full-dose advanced therapy"
     validation_status: draft_requires_clinical_validation
     severity: AMBER
-    description: "Sustained remission for >= 6 months on a full-dose bDMARD or tsDMARD with no tapering review recorded."
+    description: "Sustained remission (consecutive DAS28-CRP remission visits spanning >= 150 days, at most one transient low-activity reading between remission readings, latest in remission) on a full-dose bDMARD or tsDMARD with no tapering review recorded."
     citation_key: EULAR-2022-TAPER
     citation_text: "EULAR 2022 update (Smolen et al., Ann Rheum Dis 2023): with sustained remission, DMARDs may be tapered but should not be stopped. Recommendation wording and numbering to be verified against the publication."
     windows:
       min_remission_months: 6
+      min_remission_days: 150
       min_remission_visits: 2
+      max_transient_readings: 1
       tapering_review_grace_months: 12
     thresholds:
       remission_das28_lt: 2.6
       remission_cdai_lte: 2.8
+      transient_das28_lt: 3.2
     target_drug_classes:
       - bDMARD
       - tsDMARD

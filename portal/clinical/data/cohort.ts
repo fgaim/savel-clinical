@@ -14,18 +14,22 @@ async function inChunks<T>(rows: T[], write: (chunk: T[]) => Promise<unknown>) {
   for (let i = 0; i < rows.length; i += CHUNK) await write(rows.slice(i, i + CHUNK));
 }
 
-/** The demo password for synthetic accounts (care team and demo patients). Never a real person. */
-export const demoPassword = () => process.env.CLINICAL_DEMO_PASSWORD || 'savel-clinical-demo';
+/**
+ * Synthetic accounts (care team, demo patients) have no password: signed-in staff reach them from
+ * the Demo personas page (lib/demo.ts). Set CLINICAL_DEMO_PASSWORD only for local automation
+ * (e.g. Playwright) that must sign in as a persona directly.
+ */
+export const demoPasswordHash = async () => (process.env.CLINICAL_DEMO_PASSWORD ? bcrypt.hash(process.env.CLINICAL_DEMO_PASSWORD, 10) : null);
 
 /** Synthetic care-team accounts (clinical/types.ts CARE_TEAM); returns key → user id. */
 export async function ensureCareTeam(): Promise<Map<string, string>> {
-  const hash = await bcrypt.hash(demoPassword(), 10);
+  const hash = await demoPasswordHash();
   const out = new Map<string, string>();
   for (const m of CARE_TEAM) {
     const u = await prisma.user.upsert({
       where: { email: m.email },
       create: { email: m.email, name: m.name, title: m.title, role: m.role, passwordHash: hash, emailWeeklyBrief: m.role !== 'NURSE' },
-      update: { name: m.name, title: m.title, role: m.role },
+      update: { name: m.name, title: m.title, role: m.role, passwordHash: hash },
       select: { id: true },
     });
     out.set(m.key, u.id);
@@ -38,7 +42,12 @@ export async function wipeCohort() {
   await prisma.user.updateMany({ where: { role: 'PATIENT' }, data: { patientId: null } });
   await prisma.user.deleteMany({ where: { role: 'PATIENT' } });
   await prisma.notification.deleteMany({ where: { type: { in: ['FLAG_RED', 'PRO_SUBMITTED', 'ASSIGNED', 'MENTION', 'COMMENT'] } } });
-  await prisma.$executeRawUnsafe('TRUNCATE "Patient" CASCADE');
+  // Never `TRUNCATE "Patient" CASCADE`: Postgres cascades a TRUNCATE to every table with a foreign
+  // key to Patient whatever its rows, which includes User (patientId) and, through it, rule sets
+  // and the audit log. Truncate the patient-scoped tables by name (Postgres refuses if anything
+  // else references them), then delete the patients (User / ChatConversation links are SET NULL).
+  await prisma.$executeRawUnsafe('TRUNCATE "Comment", "FlagAssignee", "ClinicalFlag", "ExtractedFact", "ClinicalNote", "Observation", "Encounter", "MedicationStatement", "Appointment", "QuestionnaireResponse", "PreVisitSummary", "RiskPrediction"');
+  await prisma.patient.deleteMany({});
   await prisma.clinicBrief.deleteMany({});
 }
 
@@ -76,7 +85,7 @@ export async function writeCohort(cohort: PatientTimelineSnapshot[], meta: Cohor
  * each signing in with the demo password. Chosen deterministically from the cohort.
  */
 export async function ensureDemoPatients(cohort: PatientTimelineSnapshot[], count = 3): Promise<{ email: string; patientId: string; name: string }[]> {
-  const hash = await bcrypt.hash(demoPassword(), 10);
+  const hash = await demoPasswordHash();
   const advanced = (p: PatientTimelineSnapshot) => p.medications.some((m) => !m.endDate && (m.drugClass === 'bDMARD' || m.drugClass === 'tsDMARD'));
   const picks = cohort.filter((p) => p.archetype === 'typical' && p.encounters.length >= 14 && advanced(p)).slice(0, count);
   const out: { email: string; patientId: string; name: string }[] = [];
@@ -86,7 +95,7 @@ export async function ensureDemoPatients(cohort: PatientTimelineSnapshot[], coun
     await prisma.user.upsert({
       where: { email },
       create: { email, name, role: 'PATIENT', patientId: p.id, passwordHash: hash },
-      update: { name, role: 'PATIENT', patientId: p.id },
+      update: { name, role: 'PATIENT', patientId: p.id, passwordHash: hash },
     });
     // A demo patient always has a visit coming up (with their primary rheumatologist).
     if (!(await prisma.appointment.count({ where: { patientId: p.id, startsAt: { gte: new Date() } } }))) {

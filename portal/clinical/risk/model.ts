@@ -90,9 +90,11 @@ export async function runRiskPipeline(): Promise<TrainResult & { predicted: numb
   }
   const t = await py<TrainResult>('/risk/train', { rows: train, feature_names: FEATURES, seed: 42, folds: 5 });
   if (!t.ok) return { ...t, predicted: 0 };
-  const pr = await py<{ ok: boolean; model_version: string; predictions: { patient_id: string; risk: number; band: string; contributors: unknown[] }[] }>('/risk/predict', { rows: score });
+  // An empty clinic cohort (e.g. mid-regeneration) has nothing to score or validate on.
+  type Predicted = { ok: boolean; model_version: string; predictions: { patient_id: string; risk: number; band: string; contributors: unknown[] }[] };
+  const pr: Predicted = score.length ? await py<Predicted>('/risk/predict', { rows: score }) : { ok: true, model_version: t.model_version ?? '', predictions: [] };
   // External validation on the clinic cohort's tapers (rank AUROC computed here, no library).
-  const ext = await py<{ predictions: { risk: number }[] }>('/risk/predict', { rows: validate });
+  const ext = validate.length ? await py<{ predictions: { risk: number }[] }>('/risk/predict', { rows: validate }) : { predictions: [] };
   const pairs = validate.map((v, i) => ({ y: v.label, p: ext.predictions[i]?.risk ?? 0 }));
   const pos = pairs.filter((x) => x.y === 1), neg = pairs.filter((x) => x.y === 0);
   let wins = 0;

@@ -184,7 +184,8 @@ function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mo
   const tapers: { date: string; drug: string; flareWithin12m: 0 | 1 | null }[] = [];
   const taperReview = new Map<string, Date>();
   let measuredRemSince: Date | null = null;
-  let latentRemSince: Date | null = null;
+  /** Weekly latent activity, most recent last (26 weeks): R3/R4 truth is about sustained state, not one week. */
+  const recentLatent: number[] = [];
   let lastDraw: Date | null = null;
   let lastActivityVisit: Date | null = null;
   let lostSpellDone = false;
@@ -551,14 +552,22 @@ function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mo
     if (t >= nextVisit) visit(t);
 
     // ------------------------------------------------ ground-truth labels (latent + true process)
-    latentRemSince = latent < 2.6 ? (latentRemSince ?? new Date(t)) : null;
+    // Disease-activity states are sustained by definition: "target not reached" is the mean of the
+    // last 12 weeks above the low-activity cut-off; "sustained remission" is 26 weeks with a mean in
+    // remission and no week above low activity. (Labels v2; v1 used the single weekly value.)
+    recentLatent.push(latent);
+    if (recentLatent.length > 26) recentLatent.shift();
+    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    const last12 = recentLatent.slice(-12);
+    const sustainedAbove = last12.length === 12 && mean(last12) > 3.2;
+    const sustainedRemission = recentLatent.length === 26 && mean(recentLatent) < 2.6 && Math.max(...recentLatent) < 3.2;
     const onDmard = dmardsOn().length > 0;
     const sinceChange = lastChange ? days(lastChange, t) : -1;
     track('R2', 'no_improvement', onDmard && sinceChange >= 75 && sinceChange < 180 && latent > 3.2 && latentAtChange - latent < 0.6, t, 'Latent activity not improved ≥0.6 within 3 months of a treatment change');
-    track('R3', 'target_not_reached', onDmard && sinceChange >= 165 && latent > 3.2, t, 'Latent activity above low-activity target ≥6 months after the last treatment change');
+    track('R3', 'target_not_reached', onDmard && sinceChange >= 165 && sustainedAbove, t, 'Latent activity (12-week mean) above the low-activity target ≥6 months after the last treatment change');
     const adv = advanced();
     const reviewed = adv && taperReview.has(adv.drug) && days(taperReview.get(adv.drug)!, t) < 365;
-    track('R4', 'tapering_candidate', !!adv && !adv.tapered && !!latentRemSince && days(latentRemSince, t) >= 182 && !reviewed, t, 'Latent remission ≥6 months on full-dose advanced therapy without a tapering review');
+    track('R4', 'tapering_candidate', !!adv && !adv.tapered && sustainedRemission && !reviewed, t, 'Sustained latent remission (26-week mean in remission, never above low activity) on full-dose advanced therapy without a tapering review');
     track('R5', 'gc_prolonged', !!gc && days(gc.started, t) > 90, t, 'Glucocorticoid continued beyond 90 days');
     const overdue = dmardsOn().some((a) => {
       const spec = mon.drugs[a.drug];

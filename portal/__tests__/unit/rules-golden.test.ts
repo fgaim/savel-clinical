@@ -112,6 +112,40 @@ describe('Golden Rule Tests (R1–R8)', () => {
     expect(evaluatePatientRules(reviewed, REF).some((f) => f.ruleId === 'R4')).toBe(false);
   });
 
+  it('R3 v1.1: judges the latest visit on DAS28-CRP and CDAI together; a borderline visit needs a previous visit above target', () => {
+    const mtx: PatientTimelineSnapshot['medications'] = [{ id: 'm1', drugName: 'methotrexate', drugClass: 'csDMARD', dose: 20, doseUnit: 'mg/wk', frequency: 'weekly', route: 'oral', startDate: daysAgo(210), status: 'active' as const, isFullDose: true, source: 'test' }];
+    const visit = (id: string, ago: number, das: number, cdai?: number) => [
+      { id: `${id}-das`, encounterId: id, observedAt: daysAgo(ago), category: 'disease_activity' as const, code: 'DAS28-CRP', valueNum: das, unit: 'score', source: 'test', provenance: 'structured' },
+      ...(cdai === undefined ? [] : [{ id: `${id}-cdai`, encounterId: id, observedAt: daysAgo(ago), category: 'disease_activity' as const, code: 'CDAI', valueNum: cdai, unit: 'score', source: 'test', provenance: 'structured' }]),
+    ];
+    const r3 = (observations: PatientTimelineSnapshot['observations']) => evaluatePatientRules(basePatient({ medications: mtx, observations: [...basePatient().observations, ...observations] }), REF).find((f) => f.ruleId === 'R3');
+
+    // DAS28 just over the cut-off but CDAI clearly in low activity: not above target on both.
+    expect(r3(visit('v2', 10, 3.3, 6))).toBeUndefined();
+    // DAS28 just under, CDAI clearly moderate: above target combined; the CDAI is cited.
+    const combined = r3(visit('v2', 10, 3.0, 14));
+    expect(combined?.computedValues.basis).toBe('combined');
+    expect(combined?.triggeringEventIds).toContain('v2-cdai');
+    // Borderline (DAS28 3.1, CDAI 10): flagged only when the previous visit was above target, which is cited.
+    expect(r3(visit('v2', 10, 3.1, 10))).toBeUndefined();
+    const confirmed = r3([...visit('v1', 120, 3.6, 15), ...visit('v2', 10, 3.1, 10)]);
+    expect(confirmed?.computedValues.basis).toBe('confirmed_by_previous');
+    expect(confirmed?.triggeringEventIds).toContain('v1-das');
+  });
+
+  it('R4 v1.1: one transient low-activity reading inside a remission run does not reset it; the latest must be in remission', () => {
+    const bio: PatientTimelineSnapshot['medications'] = [{ id: 'm-bio', drugName: 'adalimumab', drugClass: 'bDMARD', dose: 40, doseUnit: 'mg/2wk', frequency: 'biweekly', route: 'sc', startDate: daysAgo(500), status: 'active' as const, isFullDose: true, taperingReviewAt: null, source: 'test' }];
+    const das = (vals: [number, number][]) => vals.map(([ago, v], i) => ({ id: `d${i}`, observedAt: daysAgo(ago), category: 'disease_activity' as const, code: 'DAS28-CRP', valueNum: v, unit: 'score', source: 'test', provenance: 'structured' }));
+    const r4 = (vals: [number, number][]) => evaluatePatientRules(basePatient({ medications: bio, observations: [...basePatient().observations, ...das(vals)] }), REF).find((f) => f.ruleId === 'R4');
+
+    const blip = r4([[250, 2.0], [130, 2.9], [20, 2.1]]);
+    expect(blip?.computedValues.transientReadings).toBe(1);
+    expect(r4([[250, 2.0], [130, 2.1], [20, 2.9]])).toBeUndefined();
+    // Two transient readings, or one above low activity, break the run.
+    expect(r4([[250, 2.0], [180, 2.9], [130, 2.8], [20, 2.1]])).toBeUndefined();
+    expect(r4([[250, 2.0], [130, 3.4], [20, 2.1]])).toBeUndefined();
+  });
+
   it('R5: MUST trigger on prednisolone > 90 days; MUST NOT trigger at 45 days', () => {
     const longGc = basePatient({
       medications: [{ id: 'gc1', drugName: 'prednisolone', drugClass: 'glucocorticoid', dose: 5, doseUnit: 'mg/day', frequency: 'daily', route: 'oral', startDate: daysAgo(120), status: 'active', isFullDose: true, source: 'test' }],

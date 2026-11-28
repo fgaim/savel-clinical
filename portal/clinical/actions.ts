@@ -17,7 +17,7 @@ import { mentionedIds, plainMentions } from '@/lib/mentions';
 import { invalidateShellCache } from '@/lib/shell';
 import { settingNumber, getSetting } from '@/lib/settings';
 import { enqueuePrime, enqueueBacktest, enqueueCohort, enqueueExplanation, enqueueExtraction, enqueueRules, enqueueSummary } from '@/lib/queue';
-import { parseRulesetYaml } from '@/clinical/config-loader';
+import { parseRulesetYaml, defaultRulesetYaml } from '@/clinical/config-loader';
 import { clearActiveRulesetCache } from '@/clinical/rules/active';
 import { runRules } from '@/clinical/rules/run';
 import { scoreQuestionnaire, QUESTIONNAIRES, type QuestionnaireKind } from '@/clinical/portal/questionnaires';
@@ -187,9 +187,21 @@ export async function deleteView(formData: FormData) {
 // ------------------------------------------------------------------ rule versions
 const VERSION = /^\d+\.\d+\.\d+(-[a-z0-9.]+)?$/;
 
-/** A new draft version, starting from the active one (or a given version). */
+/** A new draft version, starting from the active one (or a given version), or from the repository's shipped configuration. */
 export async function createRuleDraft(formData: FormData) {
   const user = await requireAuth('CLINICIAN');
+  if (formData.get('source') === 'repository') {
+    // The repository file (config/rules) ships rule improvements as an unapproved draft: it goes
+    // through the same backtest and two-person approval as any other change.
+    const yaml = defaultRulesetYaml();
+    const meta = parseRulesetYaml(yaml).ruleset;
+    const version = meta.version;
+    const existing = await prisma.ruleSet.findUnique({ where: { version } });
+    if (existing) redirect(`/rules/versions/${existing.id}`);
+    const rs = await prisma.ruleSet.create({ data: { version, status: 'DRAFT', yaml, authorId: user.id, changelog: meta.change_note ?? '' } });
+    await audit(user.id, 'ruleset.draft', `ruleset:${rs.id}`, { version, from: 'repository' });
+    redirect(`/rules/versions/${rs.id}`);
+  }
   const from = await prisma.ruleSet.findFirst({ where: formData.get('from') ? { id: String(formData.get('from')) } : { status: 'ACTIVE' }, orderBy: { createdAt: 'desc' } });
   if (!from) redirect('/rules');
   const [maj, min] = from.version.split(/[.-]/).map(Number);

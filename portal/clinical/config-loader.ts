@@ -43,6 +43,8 @@ export const RulesetSchema = z.object({
     disease: z.string(),
     last_updated: z.string(),
     note: z.string(),
+    /** What changed in this version and why (prefills the draft's changelog). */
+    change_note: z.string().optional(),
   }),
   rules: z.array(RuleDefSchema),
 });

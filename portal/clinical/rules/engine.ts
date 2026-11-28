@@ -184,28 +184,59 @@ export function evaluatePatientRules(
     }
   }
 
-  // R3: Treat-to-target, target not reached by 6 months
+  // R3: Treat-to-target, target not reached by 6 months.
+  // v1.0: the latest DAS28-CRP above the low-activity cut-off.
+  // v1.1 (thresholds.cdai_points_per_das28 set): the latest visit judged on DAS28-CRP and CDAI
+  // together (distance from each low-activity cut-off, CDAI scaled to DAS28 points), so one noisy
+  // index does not decide alone; a borderline visit counts when the previous visit (within
+  // windows.confirm_lookback_days) was above target.
   const r3 = byId.get('R3');
   if (r3 && latestDmard && latestDas) {
     const daysSinceChange = daysBetween(new Date(latestDmard.startDate), referenceDate);
     const minDays = r3.windows?.min_days_since_change ?? 165;
     const targetLte = Number(r3.thresholds?.target_das28_lte ?? 3.2);
-    if (daysSinceChange >= minDays && latestDas.valueNum! > targetLte) {
-      flags.push(
-        makeFlag(
-          r3,
-          'Possible under-treatment — review target',
-          interpolate(r3.prompt_template, { drug: latestDmard.drugName, current: latestDas.valueNum! }),
-          [latestDmard.id, latestDas.id],
-          {
-            drug: latestDmard.drugName,
-            daysSinceChange,
-            currentDas28: latestDas.valueNum!,
-            targetDas28Lte: targetLte,
-          },
-          new Date(new Date(latestDmard.startDate).getTime() + minDays * MS_PER_DAY),
-        ),
-      );
+    const cdaiTarget = Number(r3.thresholds?.target_cdai_lte ?? 10);
+    const cdaiScale = r3.thresholds?.cdai_points_per_das28 !== undefined ? Number(r3.thresholds.cdai_points_per_das28) : null;
+    const combinedMargin = Number(r3.thresholds?.combined_margin ?? 0);
+    const borderlineMargin = Number(r3.thresholds?.borderline_margin ?? 0);
+    const lookback = r3.windows?.confirm_lookback_days ?? 200;
+    if (daysSinceChange >= minDays) {
+      const das = latestDas.valueNum!;
+      const sameVisit = (o: TimelineObservation) => (latestDas.encounterId && o.encounterId === latestDas.encounterId) || Math.abs(daysBetween(new Date(o.observedAt), new Date(latestDas.observedAt))) <= 1;
+      const cdai = cdaiScale !== null ? cdaiList.filter(sameVisit).at(-1) ?? null : null;
+      const prev = dasList.length >= 2 ? dasList.at(-2)! : null;
+      const prevAbove = !!prev && prev.valueNum! > targetLte && daysBetween(new Date(prev.observedAt), new Date(latestDas.observedAt)) <= lookback;
+      let basis: 'das28' | 'combined' | 'confirmed_by_previous' | null = null;
+      let score: number | null = null;
+      if (cdaiScale === null) {
+        if (das > targetLte) basis = 'das28';
+      } else {
+        score = Math.round(((das - targetLte) + (cdai ? (cdai.valueNum! - cdaiTarget) / cdaiScale : 0)) * 100) / 100;
+        const margin = cdai ? combinedMargin : 0;
+        if (score > margin) basis = cdai ? 'combined' : 'das28';
+        else if (score > borderlineMargin && prevAbove) basis = 'confirmed_by_previous';
+      }
+      if (basis) {
+        flags.push(
+          makeFlag(
+            r3,
+            'Possible under-treatment — review target',
+            interpolate(r3.prompt_template, { drug: latestDmard.drugName, current: das, cdai: cdai?.valueNum ?? '—' }),
+            [latestDmard.id, latestDas.id, ...(cdai ? [cdai.id] : []), ...(basis === 'confirmed_by_previous' && prev ? [prev.id] : [])],
+            {
+              drug: latestDmard.drugName,
+              daysSinceChange,
+              currentDas28: das,
+              targetDas28Lte: targetLte,
+              ...(cdai ? { currentCdai: cdai.valueNum!, targetCdaiLte: cdaiTarget } : {}),
+              ...(score !== null ? { combinedScore: score } : {}),
+              ...(basis === 'confirmed_by_previous' && prev ? { previousDas28: prev.valueNum! } : {}),
+              basis,
+            },
+            new Date(new Date(latestDmard.startDate).getTime() + minDays * MS_PER_DAY),
+          ),
+        );
+      }
     }
   }
 
@@ -217,6 +248,12 @@ export function evaluatePatientRules(
     const minMonths = r4.windows?.min_remission_months ?? 6;
     const minVisits = r4.windows?.min_remission_visits ?? 2;
     const graceMonths = r4.windows?.tapering_review_grace_months ?? 12;
+    // v1.1: a span in days, and up to `max_transient_readings` single low-activity readings
+    // (below thresholds.transient_das28_lt) between remission readings, so one noisy visit does not
+    // reset sustained remission. The latest reading must be in remission.
+    const minSpanDays = r4.windows?.min_remission_days ?? minMonths * 28;
+    const maxTransient = r4.windows?.max_transient_readings ?? 0;
+    const transientLt = Number(r4.thresholds?.transient_das28_lt ?? remThreshold);
 
     const fullDoseAdv = currentMeds.find(
       (m) => targetClasses.includes(m.drugClass) && m.isFullDose && m.status === 'active',
@@ -227,16 +264,20 @@ export function evaluatePatientRules(
         daysBetween(new Date(fullDoseAdv.taperingReviewAt), referenceDate) < graceMonths * 30;
 
       if (!recentReview) {
-        // Count consecutive trailing remission visits
+        // Trailing run of remission visits (with at most maxTransient transient readings inside it)
         const trailingRem: TimelineObservation[] = [];
+        let transient = 0;
         for (let i = dasList.length - 1; i >= 0; i--) {
-          if (dasList[i]!.valueNum! < remThreshold) trailingRem.unshift(dasList[i]!);
+          const v = dasList[i]!.valueNum!;
+          const inside = i !== dasList.length - 1 && i > 0 && dasList[i - 1]!.valueNum! < remThreshold;
+          if (v < remThreshold) trailingRem.unshift(dasList[i]!);
+          else if (v < transientLt && transient < maxTransient && inside) { transient++; trailingRem.unshift(dasList[i]!); }
           else break;
         }
         if (trailingRem.length >= minVisits) {
           const spanDays = daysBetween(new Date(trailingRem[0]!.observedAt), new Date(trailingRem.at(-1)!.observedAt));
           const spanMonths = Math.round((spanDays / 30) * 10) / 10;
-          if (spanDays >= minMonths * 28) {
+          if (spanDays >= minSpanDays) {
             flags.push(
               makeFlag(
                 r4,
@@ -248,9 +289,10 @@ export function evaluatePatientRules(
                   drugClass: fullDoseAdv.drugClass,
                   remissionMonths: spanMonths,
                   remissionVisits: trailingRem.length,
+                  ...(maxTransient > 0 ? { transientReadings: transient } : {}),
                   latestDas28: trailingRem.at(-1)!.valueNum!,
                 },
-                new Date(new Date(trailingRem[0]!.observedAt).getTime() + minMonths * 28 * MS_PER_DAY),
+                new Date(new Date(trailingRem[0]!.observedAt).getTime() + minSpanDays * MS_PER_DAY),
               ),
             );
           }
