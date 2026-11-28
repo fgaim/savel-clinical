@@ -1,0 +1,132 @@
+# Savel Clinical — Synthetic RA cohort simulation parameters (v2)
+# Status: DRAFT — TO BE VALIDATED BY A CLINICAL EXPERT
+# Synthetic data only; never use real patient data.
+#
+# v2 replaces scripted scenarios with a simulation: each patient has a latent disease-activity
+# process that responds to treatment, adherence and tapering; a clinician-behaviour model decides
+# escalation, tapering and glucocorticoid use at each visit (with configurable therapeutic inertia);
+# labs, visits and notes are observed from that process with noise, omissions and contradictions.
+# Ground-truth labels are computed from the latent state, never from the rules engine.
+
+version: "2.0.0-draft"
+validation_status: draft_requires_clinical_validation
+default_seed: 20261128
+default_cohort_size: 1000
+followup_years_min: 2
+followup_years_max: 10
+
+# Swedish regions, weighted roughly by population (SCB 2024, rounded).
+regions:
+  Stockholm: 0.24
+  Västra Götaland: 0.17
+  Skåne: 0.14
+  Östergötland: 0.045
+  Uppsala: 0.04
+  Jönköping: 0.035
+  Halland: 0.035
+  Örebro: 0.03
+  Västerbotten: 0.026
+  Dalarna: 0.028
+  Gävleborg: 0.027
+  Värmland: 0.027
+  Västmanland: 0.027
+  Norrbotten: 0.024
+  Södermanland: 0.029
+  Kalmar: 0.024
+  Västernorrland: 0.023
+
+demographics:
+  female_share: 0.72
+  age_at_diagnosis_mean: 55
+  age_at_diagnosis_sd: 13
+  rf_positive_share: 0.68
+  acpa_positive_share: 0.65
+  smoker_share: 0.18
+  comorbidity_prevalence:
+    hypertension: 0.32
+    cardiovascular_disease: 0.11
+    type2_diabetes: 0.10
+    osteoporosis: 0.12
+    prior_malignancy: 0.05
+    interstitial_lung_disease: 0.04
+    hypothyroidism: 0.08
+
+# Archetypes shape behaviour, not labels: labels come from what actually happens in the simulation.
+archetypes:
+  typical:          { weight: 0.48, inertia: 0.50, taper_propensity: 0.35, lab_adherence: 0.95, visit_adherence: 0.95, gc_persistence: 0.10 }
+  under_treated:    { weight: 0.14, inertia: 0.88, taper_propensity: 0.20, lab_adherence: 0.92, visit_adherence: 0.92, gc_persistence: 0.25 }
+  over_treated:     { weight: 0.16, inertia: 0.35, taper_propensity: 0.02, lab_adherence: 0.95, visit_adherence: 0.95, gc_persistence: 0.10 }
+  gc_dependent:     { weight: 0.07, inertia: 0.55, taper_propensity: 0.25, lab_adherence: 0.92, visit_adherence: 0.92, gc_persistence: 0.90 }
+  lab_nonadherent:  { weight: 0.07, inertia: 0.50, taper_propensity: 0.30, lab_adherence: 0.45, visit_adherence: 0.90, gc_persistence: 0.10 }
+  lost_to_followup: { weight: 0.04, inertia: 0.50, taper_propensity: 0.30, lab_adherence: 0.80, visit_adherence: 0.40, gc_persistence: 0.15 }
+  refractory:       { weight: 0.04, inertia: 0.15, taper_propensity: 0.05, lab_adherence: 0.95, visit_adherence: 0.95, gc_persistence: 0.35 }
+
+disease:
+  baseline_das28_mean: 5.4       # latent activity at diagnosis (DAS28-CRP scale)
+  baseline_das28_sd: 0.95
+  untreated_drift_per_month: 0.02
+  ar_pull_per_month: 0.6         # how fast activity moves toward its treated set-point
+  monthly_noise_sd: 0.14
+  flare_rate_per_year: 0.7       # background flares (Poisson)
+  flare_magnitude_mean: 1.4
+  flare_decay_per_month: 0.45
+  post_taper_flare_multiplier: 1.1   # flare hazard multiplier in the 12 months after a dose reduction
+  measurement_noise_sd: 0.25     # measured DAS28 vs latent
+  # Multipliers on the post-taper flare hazard, from published predictors of flare after tapering
+  # (autoantibody positivity, shorter prior remission, no csDMARD co-therapy, smoking).
+  # Encoded so the experimental risk model has signal to find. TO BE VALIDATED.
+  taper_flare_risk_factors:
+    acpa_positive: 1.7
+    acpa_negative: 0.7
+    remission_under_12_months: 1.6
+    remission_12_months_or_more: 0.7
+    no_csdmard_cotherapy: 1.5
+    csdmard_cotherapy: 0.8
+    smoker: 1.3
+
+# Expected reduction in latent DAS28 for a responder; response probability per drug class.
+drug_effects:
+  methotrexate:    { class: csDMARD, effect: 2.4, response_rate: 0.62 }
+  sulfasalazine:   { class: csDMARD, effect: 1.3, response_rate: 0.5 }
+  hydroxychloroquine: { class: csDMARD, effect: 0.9, response_rate: 0.45 }
+  leflunomide:     { class: csDMARD, effect: 2.1, response_rate: 0.55 }
+  adalimumab:      { class: bDMARD, effect: 2.5, response_rate: 0.68 }
+  etanercept:      { class: bDMARD, effect: 2.4, response_rate: 0.68 }
+  certolizumab:    { class: bDMARD, effect: 2.4, response_rate: 0.65 }
+  tocilizumab:     { class: bDMARD, effect: 2.6, response_rate: 0.66 }
+  abatacept:       { class: bDMARD, effect: 2.3, response_rate: 0.62 }
+  rituximab:       { class: bDMARD, effect: 2.4, response_rate: 0.64 }
+  tofacitinib:     { class: tsDMARD, effect: 2.5, response_rate: 0.66 }
+  baricitinib:     { class: tsDMARD, effect: 2.6, response_rate: 0.68 }
+  upadacitinib:    { class: tsDMARD, effect: 2.7, response_rate: 0.70 }
+  prednisolone:    { class: glucocorticoid, effect: 1.0, response_rate: 0.95 }
+  # Partial effect retained on a tapered dose (share of full effect).
+  taper_effect_share: 0.92
+
+clinic:
+  visit_interval_active_days: [75, 105]     # moderate/high activity
+  visit_interval_stable_days: [150, 200]    # remission/low
+  nurse_visit_share: 0.30
+  telephone_share: 0.08
+  min_days_on_therapy_before_change: 80
+  gc_bridge_mg: 10
+  gc_bridge_days: 90
+  tapering_review_documented_share: 0.35   # when a taper is considered but not done, how often it is written down
+  jak_avoid_if_risk: true                  # EMA 2023: avoid JAKi in age ≥65, CVD, malignancy, smokers unless no alternative
+  adverse_event_rate_per_year: 0.05
+  appointments_horizon_days: 21
+
+notes:
+  swedish_share: 0.15
+  conflict_rate: 0.10          # note states a value that contradicts the structured record
+  omission_rate: 0.20          # a field is left out of the note
+  abbreviation_rate: 0.60
+
+labs:
+  draw_days_before_visit: [2, 7]
+  reference_ranges:
+    HB: [117, 153, "g/L"]
+    WBC: [3.5, 8.8, "10^9/L"]
+    PLT: [165, 387, "10^9/L"]
+    ALT: [0.15, 0.75, "µkat/L"]
+    CREATININE: [45, 90, "µmol/L"]

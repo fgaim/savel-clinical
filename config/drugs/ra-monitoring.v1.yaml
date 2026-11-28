@@ -1,7 +1,7 @@
 # Savel Clinical — Per-Drug Safety Monitoring Intervals
 # Status: DRAFT — REQUIRES CLINICAL VALIDATION (verify against Swedish SRQ/regional clinic protocols)
 
-version: "1.0.0-draft"
+version: "1.1.0-draft"
 validation_status: draft_requires_clinical_validation
 
 drugs:
@@ -35,6 +35,11 @@ drugs:
     interval_days: 180
     required_labs: [CBC, ALT]
     citation: "EMA EPAR/SmPC (etanercept): periodic CBC and liver panel monitoring."
+  certolizumab:
+    drug_class: bDMARD
+    interval_days: 180
+    required_labs: [CBC, ALT]
+    citation: "EMA EPAR/SmPC (Cimzia/certolizumab pegol): periodic CBC and liver panel monitoring."
   tocilizumab:
     drug_class: bDMARD
     interval_days: 90
@@ -60,6 +65,11 @@ drugs:
     interval_days: 90
     required_labs: [CBC, ALT, CREATININE]
     citation: "EMA EPAR/SmPC (Olumiant/baricitinib): CBC, hepatic transaminases, renal function every 3 months."
+  prednisolone:
+    drug_class: glucocorticoid
+    interval_days: 365
+    required_labs: [CBC]
+    citation: "Long-term glucocorticoid use: periodic blood count, glucose and bone health review (national guidance)."
   upadacitinib:
     drug_class: tsDMARD
     interval_days: 90

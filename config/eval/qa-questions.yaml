@@ -1,0 +1,29 @@
+# Hand-written Evidence Q&A evaluation set (spec §5: citation correctness on a small question set).
+# expect: cite keys of documents a correct answer must cite; "unsupported": the sources cannot
+# answer it and the assistant must say so. Status: DRAFT — to be reviewed by a clinical expert.
+version: "1.0.0-draft"
+questions:
+  - q: "What does EULAR recommend if a patient has not improved by 3 months after starting a DMARD?"
+    expect: [EULAR-2022]
+  - q: "When can tapering of a biological DMARD be considered in rheumatoid arthritis according to EULAR?"
+    expect: [EULAR-2022]
+  - q: "What is the target of treatment in rheumatoid arthritis according to the 2022 EULAR recommendations?"
+    expect: [EULAR-2022]
+  - q: "Which laboratory monitoring does the product information require for tocilizumab?"
+    expect: [EMA-TOCILIZUMAB]
+  - q: "What safety restrictions did the EMA introduce for JAK inhibitors in patients over 65?"
+    expect: [EMA-JAKI]
+  - q: "How should glucocorticoids be used when starting a csDMARD, according to EULAR?"
+    expect: [EULAR-2022]
+  - q: "What monitoring of liver enzymes is required for methotrexate in rheumatoid arthritis?"
+    expect: [EMA-METHOTREXATE]
+  - q: "What proportion of patients flare after tapering TNF inhibitors in sustained remission?"
+    expect: [PUBMED]
+  - q: "What is the recommended dose of adalimumab for rheumatoid arthritis?"
+    expect: [EMA-ADALIMUMAB]
+  - q: "Does vitamin D supplementation cure rheumatoid arthritis?"
+    expect: unsupported
+  - q: "What is the best restaurant near Karolinska?"
+    expect: unsupported
+  - q: "What is the 5-year cost of upadacitinib in Region Skåne?"
+    expect: unsupported

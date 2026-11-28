@@ -1,66 +1,139 @@
-# Savel Clinical — Public Clinical Knowledge Sources
-# Public sources only; license terms recorded per source (Section 4.3).
+# Savel Clinical — public knowledge sources (spec §4.3). Public sources only; licence recorded per source.
+# Ingested by the worker (clinical/knowledge/sync.ts): EMA documents are fetched and text-extracted by
+# the clinical-py sidecar; PubMed abstracts come from NCBI E-utilities. Text is stored verbatim and
+# split into passages for citation; nothing here is paraphrased.
+#
+# EULAR 2022: the full text is not retrievable programmatically (publisher returns 403). The
+# abstract is ingested; the full open-access PDF can be added by a clinician in Knowledge → Add
+# document (upload), and is then cited like any other source.
 
-sources:
-  - slug: eular-ra-2022
-    title: "EULAR recommendations for the management of rheumatoid arthritis with synthetic and biological DMARDs: 2022 update"
-    source_type: EULAR_GUIDELINE
-    citation: "Smolen JS, Landewé RBM, Bergstra SA, et al. Ann Rheum Dis. 2023;82(1):3-18."
-    url: "https://ard.bmj.com/content/82/1/3"
-    license: "Open Access (CC BY-NC 4.0) — summary excerpts of published recommendations"
-    reliability_tier: 1
-    published_at: "2023-01-01"
+version: "2.0.0"
 
-  - slug: ema-smpc-methotrexate
-    title: "EMA Product Information Summary: Methotrexate in Rheumatoid Arthritis"
-    source_type: EMA_SMPC
-    citation: "European Medicines Agency (EMA) Summary of Product Characteristics — Methotrexate (rheumatology indication)."
-    url: "https://www.ema.europa.eu/en/medicines"
-    license: "EMA Public Document — © European Medicines Agency, reproduction authorised with acknowledgement"
-    reliability_tier: 1
-    published_at: "2024-06-01"
+documents:
+  - id: eular-2022
+    title: "EULAR recommendations for the management of rheumatoid arthritis with synthetic and biological DMARDs: 2022 update (abstract)"
+    kind: GUIDELINE
+    citeKey: EULAR-2022
+    pubmed_id: "36357155"
+    citation: "Smolen JS, Landewé RBM, Bergstra SA, et al. Ann Rheum Dis. 2023;82(1):3-18. doi:10.1136/ard-2022-223356"
+    license: "Abstract via PubMed/NCBI; article open access under CC BY-NC 4.0"
+    tier: 1
 
-  - slug: ema-epar-adalimumab
-    title: "EMA EPAR/SmPC Summary: Adalimumab (TNF-alpha inhibitor)"
-    source_type: EMA_SMPC
-    citation: "EMA EPAR/SmPC — Adalimumab (Humira / biosimilars), Rheumatoid Arthritis."
-    url: "https://www.ema.europa.eu/en/medicines/human/EPAR/humira"
-    license: "EMA Public Document — © European Medicines Agency"
-    reliability_tier: 1
-    published_at: "2024-09-01"
+  - id: ema-methotrexate
+    title: "Nordimet (methotrexate): EPAR product information"
+    kind: PRODUCT_INFO
+    citeKey: EMA-METHOTREXATE
+    url: https://www.ema.europa.eu/en/documents/product-information/nordimet-epar-product-information_en.pdf
+    citation: "European Medicines Agency. Nordimet: EPAR – Product information."
+    license: "EMA content: reproduction authorised provided the source is acknowledged (EMA legal notice)"
+    tier: 1
+  - id: ema-leflunomide
+    title: "Arava (leflunomide): EPAR product information"
+    kind: PRODUCT_INFO
+    citeKey: EMA-LEFLUNOMIDE
+    url: https://www.ema.europa.eu/en/documents/product-information/arava-epar-product-information_en.pdf
+    citation: "European Medicines Agency. Arava: EPAR – Product information."
+    license: "EMA content: reproduction authorised provided the source is acknowledged (EMA legal notice)"
+    tier: 1
+  - id: ema-adalimumab
+    title: "Humira (adalimumab): EPAR product information"
+    kind: PRODUCT_INFO
+    citeKey: EMA-ADALIMUMAB
+    url: https://www.ema.europa.eu/en/documents/product-information/humira-epar-product-information_en.pdf
+    citation: "European Medicines Agency. Humira: EPAR – Product information."
+    license: "EMA content: reproduction authorised provided the source is acknowledged (EMA legal notice)"
+    tier: 1
+  - id: ema-etanercept
+    title: "Enbrel (etanercept): EPAR product information"
+    kind: PRODUCT_INFO
+    citeKey: EMA-ETANERCEPT
+    url: https://www.ema.europa.eu/en/documents/product-information/enbrel-epar-product-information_en.pdf
+    citation: "European Medicines Agency. Enbrel: EPAR – Product information."
+    license: "EMA content: reproduction authorised provided the source is acknowledged (EMA legal notice)"
+    tier: 1
+  - id: ema-certolizumab
+    title: "Cimzia (certolizumab pegol): EPAR product information"
+    kind: PRODUCT_INFO
+    citeKey: EMA-CERTOLIZUMAB
+    url: https://www.ema.europa.eu/en/documents/product-information/cimzia-epar-product-information_en.pdf
+    citation: "European Medicines Agency. Cimzia: EPAR – Product information."
+    license: "EMA content: reproduction authorised provided the source is acknowledged (EMA legal notice)"
+    tier: 1
+  - id: ema-tocilizumab
+    title: "RoActemra (tocilizumab): EPAR product information"
+    kind: PRODUCT_INFO
+    citeKey: EMA-TOCILIZUMAB
+    url: https://www.ema.europa.eu/en/documents/product-information/roactemra-epar-product-information_en.pdf
+    citation: "European Medicines Agency. RoActemra: EPAR – Product information."
+    license: "EMA content: reproduction authorised provided the source is acknowledged (EMA legal notice)"
+    tier: 1
+  - id: ema-abatacept
+    title: "Orencia (abatacept): EPAR product information"
+    kind: PRODUCT_INFO
+    citeKey: EMA-ABATACEPT
+    url: https://www.ema.europa.eu/en/documents/product-information/orencia-epar-product-information_en.pdf
+    citation: "European Medicines Agency. Orencia: EPAR – Product information."
+    license: "EMA content: reproduction authorised provided the source is acknowledged (EMA legal notice)"
+    tier: 1
+  - id: ema-rituximab
+    title: "MabThera (rituximab): EPAR product information"
+    kind: PRODUCT_INFO
+    citeKey: EMA-RITUXIMAB
+    url: https://www.ema.europa.eu/en/documents/product-information/mabthera-epar-product-information_en.pdf
+    citation: "European Medicines Agency. MabThera: EPAR – Product information."
+    license: "EMA content: reproduction authorised provided the source is acknowledged (EMA legal notice)"
+    tier: 1
+  - id: ema-tofacitinib
+    title: "Xeljanz (tofacitinib): EPAR product information"
+    kind: PRODUCT_INFO
+    citeKey: EMA-TOFACITINIB
+    url: https://www.ema.europa.eu/en/documents/product-information/xeljanz-epar-product-information_en.pdf
+    citation: "European Medicines Agency. Xeljanz: EPAR – Product information."
+    license: "EMA content: reproduction authorised provided the source is acknowledged (EMA legal notice)"
+    tier: 1
+  - id: ema-baricitinib
+    title: "Olumiant (baricitinib): EPAR product information"
+    kind: PRODUCT_INFO
+    citeKey: EMA-BARICITINIB
+    url: https://www.ema.europa.eu/en/documents/product-information/olumiant-epar-product-information_en.pdf
+    citation: "European Medicines Agency. Olumiant: EPAR – Product information."
+    license: "EMA content: reproduction authorised provided the source is acknowledged (EMA legal notice)"
+    tier: 1
+  - id: ema-upadacitinib
+    title: "Rinvoq (upadacitinib): EPAR product information"
+    kind: PRODUCT_INFO
+    citeKey: EMA-UPADACITINIB
+    url: https://www.ema.europa.eu/en/documents/product-information/rinvoq-epar-product-information_en.pdf
+    citation: "European Medicines Agency. Rinvoq: EPAR – Product information."
+    license: "EMA content: reproduction authorised provided the source is acknowledged (EMA legal notice)"
+    tier: 1
+  - id: ema-jaki-referral
+    title: "Janus kinase inhibitors (JAKi): EMA Article 20 referral (2023)"
+    kind: PRODUCT_INFO
+    citeKey: EMA-JAKI
+    url: https://www.ema.europa.eu/en/medicines/human/referrals/janus-kinase-inhibitors-jaki
+    citation: "European Medicines Agency. Janus kinase inhibitors (JAKi) – referral, Article 20 procedure, 2023."
+    license: "EMA content: reproduction authorised provided the source is acknowledged (EMA legal notice)"
+    tier: 1
 
-  - slug: ema-epar-tocilizumab
-    title: "EMA EPAR/SmPC Summary: Tocilizumab (IL-6 receptor antagonist)"
-    source_type: EMA_SMPC
-    citation: "EMA EPAR/SmPC — Tocilizumab (RoActemra), Rheumatoid Arthritis."
-    url: "https://www.ema.europa.eu/en/medicines/human/EPAR/roactemra"
-    license: "EMA Public Document — © European Medicines Agency"
-    reliability_tier: 1
-    published_at: "2024-09-01"
-
-  - slug: ema-epar-jak-inhibitors
-    title: "EMA PRAC/EPAR Safety Recommendations: JAK Inhibitors (Tofacitinib, Baricitinib, Upadacitinib)"
-    source_type: EMA_SMPC
-    citation: "EMA Article 20 referral & SmPC updates — Janus kinase inhibitors in chronic inflammatory disorders (2023)."
-    url: "https://www.ema.europa.eu/en/medicines/human/referrals/janus-kinase-inhibitors-jaki"
-    license: "EMA Public Document — © European Medicines Agency"
-    reliability_tier: 1
-    published_at: "2023-03-10"
-
-  - slug: pubmed-tapering-ra
-    title: "Curated PubMed Evidence: Tapering bDMARDs/tsDMARDs in Sustained Remission RA"
-    source_type: PUBMED_ABSTRACT
-    citation: "PubMed curated synthesis (TApering strategies in Rheumatoid Arthritis, TARA / RETRO / ARCTIC REWIND trials)."
-    url: "https://pubmed.ncbi.nlm.nih.gov/"
-    license: "PubMed / NCBI Public Metadata & Abstract Synthesis"
-    reliability_tier: 2
-    published_at: "2024-01-15"
-
-  - slug: pubmed-treat-to-target
-    title: "Curated PubMed Evidence: Treat-to-Target and Glucocorticoid Bridging in RA"
-    source_type: PUBMED_ABSTRACT
-    citation: "PubMed curated synthesis (TICORA, BeSt, GLORIA trials on tight control and glucocorticoid tapering)."
-    url: "https://pubmed.ncbi.nlm.nih.gov/"
-    license: "PubMed / NCBI Public Metadata & Abstract Synthesis"
-    reliability_tier: 2
-    published_at: "2024-03-01"
+# Curated PubMed topics (spec §4.3): each article becomes its own document, cited by PMID.
+pubmed_topics:
+  - topic: tapering
+    query: "rheumatoid arthritis tapering biologic DMARD sustained remission randomized"
+    max: 10
+  - topic: treat-to-target
+    query: "rheumatoid arthritis treat-to-target strategy remission outcomes"
+    max: 8
+  - topic: flare-prediction
+    query: "rheumatoid arthritis flare prediction after tapering biomarkers"
+    max: 8
+  - topic: safety-monitoring
+    query: "methotrexate rheumatoid arthritis laboratory monitoring hepatotoxicity"
+    max: 6
+  - topic: jak-safety
+    query: "tofacitinib ORAL Surveillance cardiovascular malignancy rheumatoid arthritis"
+    max: 6
+  - topic: glucocorticoids
+    query: "low-dose glucocorticoids rheumatoid arthritis long-term adverse effects tapering"
+    max: 6
+pubmed_license: "PubMed abstract via NCBI E-utilities; copyright of the publisher, quoted for research with attribution"
