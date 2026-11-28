@@ -1,0 +1,198 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@custom-variant dark (:is(.theme-dark, .theme-darker, .theme-solarized, .theme-green) &);
+
+@theme {
+  --color-background:           var(--background);
+  --color-foreground:           var(--foreground);
+  --color-card:                 var(--card);
+  --color-card-foreground:      var(--card-foreground);
+  --color-popover:              var(--popover);
+  --color-popover-foreground:   var(--popover-foreground);
+  --color-primary:              var(--primary);
+  --color-primary-foreground:   var(--primary-foreground);
+  --color-secondary:            var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted:                var(--muted);
+  --color-muted-foreground:     var(--muted-foreground);
+  --color-accent:               var(--accent);
+  --color-accent-foreground:    var(--accent-foreground);
+  --color-destructive:          var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border:               var(--border);
+  --color-input:                var(--input);
+  --color-ring:                 var(--ring);
+  --color-page-surface:         var(--page-surface);
+  --color-brand:                var(--brand);
+
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-serif: "Noto Serif", Charter, Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --radius: 0.5rem;
+}
+
+@layer base {
+  .grid > * { min-width: 0; }
+
+  :root {
+    --brand: rgb(15 118 110);
+  }
+
+  :root, .theme-light, .theme-blue, .theme-red {
+    --background: rgb(255 255 255);
+    --foreground: rgb(15 23 42);
+    --card: rgb(255 255 255);
+    --card-foreground: rgb(15 23 42);
+    --popover: rgb(255 255 255);
+    --popover-foreground: rgb(15 23 42);
+    --primary: rgb(15 118 110);
+    --primary-foreground: rgb(255 255 255);
+    --secondary: rgb(241 245 249);
+    --secondary-foreground: rgb(15 23 42);
+    --muted: rgb(241 245 249);
+    --muted-foreground: rgb(90 104 126);
+    --accent: rgb(29 78 216);
+    --accent-foreground: rgb(255 255 255);
+    --destructive: rgb(220 38 38);
+    --destructive-foreground: rgb(255 255 255);
+    --border: rgb(226 232 240);
+    --input: rgb(226 232 240);
+    --ring: rgb(15 118 110);
+  }
+
+  .theme-blue {
+    --primary: rgb(23 96 184);
+    --accent: rgb(15 118 110);
+    --ring: rgb(23 96 184);
+  }
+
+  .theme-red {
+    --primary: rgb(196 14 48);
+    --accent: rgb(23 96 184);
+    --destructive: rgb(140 20 30);
+    --ring: rgb(196 14 48);
+  }
+
+  .theme-paper {
+    --background: rgb(250 246 238);
+    --foreground: rgb(41 34 25);
+    --card: rgb(255 253 248);
+    --card-foreground: rgb(41 34 25);
+    --popover: rgb(255 253 248);
+    --popover-foreground: rgb(41 34 25);
+    --primary: rgb(15 118 110);
+    --primary-foreground: rgb(255 255 255);
+    --secondary: rgb(240 233 219);
+    --secondary-foreground: rgb(41 34 25);
+    --muted: rgb(240 233 219);
+    --muted-foreground: rgb(105 92 74);
+    --accent: rgb(30 90 170);
+    --accent-foreground: rgb(255 255 255);
+    --destructive: rgb(185 28 28);
+    --destructive-foreground: rgb(255 255 255);
+    --border: rgb(222 211 191);
+    --input: rgb(222 211 191);
+    --ring: rgb(15 118 110);
+  }
+
+  .theme-dark, .theme-darker, .theme-solarized, .theme-green {
+    --destructive: rgb(248 113 113);
+    --destructive-foreground: rgb(40 8 8);
+    --primary: rgb(45 212 191);
+    --primary-foreground: rgb(4 47 46);
+    --accent: rgb(96 165 250);
+    --accent-foreground: rgb(15 23 42);
+    --ring: rgb(45 212 191);
+  }
+
+  .theme-dark {
+    --background: rgb(2 6 23);
+    --foreground: rgb(248 250 252);
+    --card: rgb(15 23 42);
+    --card-foreground: rgb(248 250 252);
+    --popover: rgb(15 23 42);
+    --popover-foreground: rgb(248 250 252);
+    --secondary: rgb(30 41 59);
+    --secondary-foreground: rgb(248 250 252);
+    --muted: rgb(30 41 59);
+    --muted-foreground: rgb(148 163 184);
+    --border: rgb(44 58 82);
+    --input: rgb(51 65 85);
+  }
+
+  .theme-darker {
+    --background: rgb(10 10 10);
+    --foreground: rgb(250 250 250);
+    --card: rgb(24 24 27);
+    --card-foreground: rgb(250 250 250);
+    --popover: rgb(24 24 27);
+    --popover-foreground: rgb(250 250 250);
+    --secondary: rgb(39 39 42);
+    --secondary-foreground: rgb(250 250 250);
+    --muted: rgb(39 39 42);
+    --muted-foreground: rgb(161 161 170);
+    --border: rgb(63 63 70);
+    --input: rgb(63 63 70);
+  }
+
+  .theme-solarized {
+    --background: rgb(0 43 54);
+    --foreground: rgb(224 234 237);
+    --card: rgb(7 54 66);
+    --card-foreground: rgb(224 234 237);
+    --popover: rgb(7 54 66);
+    --popover-foreground: rgb(224 234 237);
+    --secondary: rgb(13 68 81);
+    --secondary-foreground: rgb(224 234 237);
+    --muted: rgb(13 68 81);
+    --muted-foreground: rgb(147 161 161);
+    --border: rgb(21 82 97);
+    --input: rgb(21 82 97);
+  }
+
+  .theme-green {
+    --background: rgb(0 24 12);
+    --foreground: rgb(226 241 231);
+    --card: rgb(6 36 20);
+    --card-foreground: rgb(226 241 231);
+    --popover: rgb(6 36 20);
+    --popover-foreground: rgb(226 241 231);
+    --secondary: rgb(16 48 28);
+    --secondary-foreground: rgb(226 241 231);
+    --muted: rgb(16 48 28);
+    --muted-foreground: rgb(143 184 158);
+    --border: rgb(30 68 44);
+    --input: rgb(30 68 44);
+  }
+
+  :root {
+    --page-surface: color-mix(in srgb, var(--muted) 40%, var(--background));
+    --panel: var(--card);
+    --panel-2: var(--muted);
+  }
+
+  * { @apply border-border; }
+  @media (min-width: 48rem) {
+    html { font-size: 93.75%; }
+    input, textarea, select { font-size: 90%; }
+  }
+  body { @apply bg-background text-foreground antialiased; }
+}
+
+@layer components {
+  .panel { @apply rounded-xl border border-border bg-card text-card-foreground shadow-sm; }
+  .muted { @apply text-muted-foreground; }
+  .label { @apply text-[11px] font-semibold uppercase tracking-wider text-muted-foreground; }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm font-medium text-foreground transition-colors;
+    @apply hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-primary { @apply border-transparent bg-primary text-primary-foreground hover:bg-primary/90; }
+  .btn-danger { @apply border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/90; }
+  .btn-ghost { @apply border-transparent bg-transparent hover:bg-muted; }
+  .input {
+    @apply w-full rounded-lg border border-input bg-background px-3 py-2 text-base md:text-sm text-foreground placeholder:text-muted-foreground/70;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60;
+  }
+}
