@@ -18,6 +18,7 @@ import { ageOn, cdaiCategory, dasCategory, drugLabel, daysAgo, LAB_LABEL, RULE_S
 import { codeLabel } from '@/clinical/sources';
 import { RISK_DISCLAIMER } from '@/clinical/risk/model';
 import { BASELINE_MODEL } from '@/clinical/extraction/run';
+import { questionnaireLabel } from '@/clinical/portal/labels';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -260,7 +261,7 @@ export default async function PatientPage({ params, searchParams }: { params: Pr
               <ul className="space-y-2 text-sm">
                 {p.questionnaires.slice(0, 6).map((q) => (
                   <li key={q.id} id={`e-${q.id}`} className="scroll-mt-24 rounded-lg border border-border p-2.5 target:ring-2 target:ring-primary">
-                    <div className="flex items-center justify-between gap-2"><span className="font-medium capitalize">{q.kind.replace('_', ' ')}</span><span className="text-xs text-muted-foreground"><When date={q.submittedAt} /></span></div>
+                    <div className="flex items-center justify-between gap-2"><span className="font-medium">{questionnaireLabel(q.kind)}</span><span className="text-xs text-muted-foreground"><When date={q.submittedAt} /></span></div>
                     <div className="mt-1 text-xs text-muted-foreground">{Object.entries(q.scores as Record<string, unknown>).filter(([k]) => k !== 'band').map(([k, v]) => `${k.replace('_', ' ')} ${String(v)}`).join(' · ')}</div>
                     {q.note && <p className="mt-1 text-xs italic">“{q.note}”</p>}
                     {!q.reviewedAt ? <form action={reviewQuestionnaire} className="mt-1.5"><input type="hidden" name="id" value={q.id} /><button className="text-xs font-medium text-primary hover:underline">Mark reviewed</button></form> : <span className="mt-1 block text-[11px] text-muted-foreground">reviewed</span>}

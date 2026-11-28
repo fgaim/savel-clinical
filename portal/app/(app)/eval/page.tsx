@@ -19,7 +19,7 @@ type Metrics = {
   extraction: Record<string, Ext>;
   summaries: { summaries: number; claimsTotal: number; claimsKept: number; claimsDropped: number; sourceLinkedShare: number | null; guardrailPassRate: number | null; llmShare: number | null; verifier: { catchRate?: number | null; plantedFalse?: number; caught?: number; keepRate?: number | null; skipped?: string; error?: string } };
   qa: null | { skipped?: string; questions: number; citationCorrect?: number; supported?: number; abstentionCorrect?: number; unsupported?: number; rows?: { q: string; expect: string; cited: string[]; correct: boolean }[] };
-  risk: { ok: boolean; error?: string; model_version?: string; metrics?: { n: number; positives: number; auroc: number; auroc_fold_mean: number | null; auroc_fold_sd: number | null; auroc_baseline_logreg: number; brier: number; calibration: { bin: string; count: number; mean_predicted: number; observed_rate: number }[] }; importance?: { feature: string; importance: number }[] };
+  risk: { ok: boolean; error?: string; model_version?: string; metrics?: { n: number; positives: number; auroc: number; auroc_fold_mean: number | null; auroc_fold_sd: number | null; auroc_baseline_logreg: number; brier: number; external?: { n: number; auroc: number | null }; development_cohort?: { patients: number }; calibration: { bin: string; count: number; mean_predicted: number; observed_rate: number }[] }; importance?: { feature: string; importance: number }[] };
   cost: { perPatientMonth: Record<string, number>; byModel: { model: string; local: boolean; calls: number; costPerCall: Record<string, number | null>; latencyMs: Record<string, number | null>; usdPerPatientMonth: number }[] };
   ms: number;
 };
@@ -105,7 +105,7 @@ export default async function Eval({ searchParams }: { searchParams: Promise<{ q
                     <div className="rounded-lg bg-muted/50 p-2"><div className="text-lg font-semibold tabular-nums">{m.risk.metrics.auroc_baseline_logreg}</div><div className="text-[10px] text-muted-foreground">logistic baseline</div></div>
                     <div className="rounded-lg bg-muted/50 p-2"><div className="text-lg font-semibold tabular-nums">{m.risk.metrics.brier}</div><div className="text-[10px] text-muted-foreground">Brier</div></div>
                   </div>
-                  <p className="mt-2 text-xs text-muted-foreground">{m.risk.metrics.n} tapers, {m.risk.metrics.positives} followed by a flare · fold AUROC {m.risk.metrics.auroc_fold_mean} ± {m.risk.metrics.auroc_fold_sd}</p>
+                  <p className="mt-2 text-xs text-muted-foreground">Developed on {m.risk.metrics.n} tapers in a separate synthetic cohort{m.risk.metrics.development_cohort ? ` of ${m.risk.metrics.development_cohort.patients.toLocaleString()} patients` : ''} ({m.risk.metrics.positives} flares) · fold AUROC {m.risk.metrics.auroc_fold_mean} ± {m.risk.metrics.auroc_fold_sd}{m.risk.metrics.external ? <> · <span className="font-medium text-foreground">external validation on this clinic’s {m.risk.metrics.external.n} tapers: AUROC {m.risk.metrics.external.auroc ?? '—'}</span></> : null}</p>
                   <EChart label="Calibration" height={200} option={{
                     grid: { left: 40, right: 12, top: 24, bottom: 28 }, legend: { top: 0, right: 0 }, tooltip: { trigger: 'axis' },
                     xAxis: { type: 'category', data: m.risk.metrics.calibration.map((c) => c.bin), name: 'predicted' }, yAxis: { type: 'value', min: 0, max: 1 },

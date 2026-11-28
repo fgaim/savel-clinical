@@ -203,22 +203,30 @@ def train(req: TrainRequest) -> dict[str, Any]:
     p_base = cross_val_predict(baseline, X, y, cv=cv, method="predict_proba")[:, 1]
     p_gbm = cross_val_predict(gbm, X, y, cv=cv, method="predict_proba")[:, 1]
     fold_auc = []
+    p_best = p_gbm if roc_auc_score(y, p_gbm) >= roc_auc_score(y, p_base) else p_base
     for _, te in cv.split(X, y):
         if len(set(y[te].tolist())) == 2:
-            fold_auc.append(roc_auc_score(y[te], p_gbm[te]))
+            fold_auc.append(roc_auc_score(y[te], p_best[te]))
     baseline.fit(X, y)
     gbm.fit(X, y)
     imp = permutation_importance(gbm, X, y, scoring="roc_auc", n_repeats=10, random_state=req.seed)
     importance = sorted(({"feature": n, "importance": round(float(m), 4), "sd": round(float(s), 4)} for n, m, s in zip(req.feature_names, imp.importances_mean, imp.importances_std)), key=lambda d: -d["importance"])
-    version = f"synth-hgb-cal-v2.{len(rows)}"
+    # Model selection on out-of-fold AUROC: with few events the regularised logistic model often wins.
+    auc_gbm, auc_base = float(roc_auc_score(y, p_gbm)), float(roc_auc_score(y, p_base))
+    use_gbm = auc_gbm >= auc_base
+    chosen, p_chosen = (gbm, p_gbm) if use_gbm else (baseline, p_base)
+    if not use_gbm:
+        imp = permutation_importance(baseline, X, y, scoring="roc_auc", n_repeats=10, random_state=req.seed)
+        importance = sorted(({"feature": n, "importance": round(float(m), 4), "sd": round(float(s), 4)} for n, m, s in zip(req.feature_names, imp.importances_mean, imp.importances_std)), key=lambda d: -d["importance"])
+    version = f"synth-{'hgb-cal' if use_gbm else 'logreg'}-v2.{len(rows)}"
     metrics = {
-        "n": int(len(rows)), "positives": int(y.sum()), "prevalence": round(float(y.mean()), 3), "folds": req.folds,
-        "auroc": round(float(roc_auc_score(y, p_gbm)), 3), "auroc_fold_mean": round(float(np.mean(fold_auc)), 3) if fold_auc else None, "auroc_fold_sd": round(float(np.std(fold_auc)), 3) if fold_auc else None,
-        "auroc_baseline_logreg": round(float(roc_auc_score(y, p_base)), 3),
-        "brier": round(float(brier_score_loss(y, p_gbm)), 4), "brier_baseline_logreg": round(float(brier_score_loss(y, p_base)), 4),
-        "calibration": _calibration(y, p_gbm),
+        "n": int(len(rows)), "positives": int(y.sum()), "prevalence": round(float(y.mean()), 3), "folds": req.folds, "model": "calibrated gradient boosting" if use_gbm else "regularised logistic regression",
+        "auroc": round(max(auc_gbm, auc_base), 3), "auroc_fold_mean": round(float(np.mean(fold_auc)), 3) if fold_auc else None, "auroc_fold_sd": round(float(np.std(fold_auc)), 3) if fold_auc else None,
+        "auroc_gbm": round(auc_gbm, 3), "auroc_baseline_logreg": round(auc_base, 3),
+        "brier": round(float(brier_score_loss(y, p_chosen)), 4), "brier_baseline_logreg": round(float(brier_score_loss(y, p_base)), 4),
+        "calibration": _calibration(y, p_chosen),
     }
-    _MODEL.update({"model": gbm, "baseline": baseline, "features": req.feature_names, "version": version, "metrics": metrics, "importance": importance})
+    _MODEL.update({"model": chosen, "baseline": baseline, "features": req.feature_names, "version": version, "metrics": metrics, "importance": importance})
     log.info("risk model trained: %s", metrics)
     return {"ok": True, "model_version": version, "metrics": metrics, "importance": importance, "disclaimer": DISCLAIMER}
 

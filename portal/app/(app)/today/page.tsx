@@ -8,6 +8,7 @@ import { Ago } from '@/components/when';
 import { SubmitButton } from '@/components/submit-button';
 import { requestSummary, reviewQuestionnaire } from '@/clinical/actions';
 import { ageOn, dasCategory, RULE_SHORT } from '@/clinical/format';
+import { questionnaireLabel } from '@/clinical/portal/labels';
 
 export const metadata = { title: 'Today' };
 
@@ -121,7 +122,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
                   <li key={q.id} className="flex items-start gap-2 text-sm">
                     <Link href={`/patients/${q.patient.id}#e-${q.id}`} className="min-w-0 flex-1 rounded-md p-1 hover:bg-muted">
                       <span className="block truncate font-medium">{q.patient.givenName} {q.patient.familyName}</span>
-                      <span className="block truncate text-xs text-muted-foreground"><span className="capitalize">{q.kind.replace('_', ' ')}</span> · <Ago date={q.submittedAt} />{(q.scores as { flare?: boolean }).flare ? ' · reports a flare' : ''}</span>
+                      <span className="block truncate text-xs text-muted-foreground"><span>{questionnaireLabel(q.kind)}</span> · <Ago date={q.submittedAt} />{(q.scores as { flare?: boolean }).flare ? ' · reports a flare' : ''}</span>
                     </Link>
                     <form action={reviewQuestionnaire}><input type="hidden" name="id" value={q.id} /><button className="btn h-7 px-2 text-xs">Reviewed</button></form>
                   </li>

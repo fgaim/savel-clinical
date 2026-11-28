@@ -15,6 +15,7 @@ import { config } from '@/lib/config';
 import { audit } from '@/lib/audit';
 import type { Prisma } from '@/generated/prisma/client';
 import { snapshotBatches } from '@/clinical/data/snapshot';
+import { simulateCohort } from '@/clinical/synthetic/simulator';
 import type { PatientTimelineSnapshot } from '@/clinical/types';
 
 export const RISK_DISCLAIMER = 'Experimental — trained on synthetic data — not clinically valid.';
@@ -65,17 +66,22 @@ async function py<T>(path: string, body: unknown): Promise<T> {
   return (await res.json()) as T;
 }
 
-/** Train on every labelled taper in the cohort, then score current candidates and store predictions. */
-export async function runRiskPipeline(): Promise<TrainResult & { predicted: number }> {
-  const train: { patient_id: string; features: Features; label: number }[] = [];
-  const score: { patient_id: string; features: Features }[] = [];
+const tapersOf = (p: PatientTimelineSnapshot) => (p.groundTruth?.tapers ?? []).filter((t) => t.flareWithin12m !== null).map((t) => ({ patient_id: p.id, features: featuresAt({ ...p, groundTruth: undefined }, new Date(t.date)), label: t.flareWithin12m as number }));
+
+/**
+ * Development and validation, as a registry model would be built: train (with 5-fold
+ * cross-validation) on a separate synthetic development cohort of 8,000 patients, then validate on
+ * the clinic cohort's own tapers, which the model never saw. Then score today's candidates.
+ */
+export async function runRiskPipeline(): Promise<TrainResult & { predicted: number; external?: { n: number; auroc: number | null } }> {
   const now = new Date();
+  const dev = simulateCohort({ size: 8000, seed: 777_001, referenceDate: now });
+  const train = dev.flatMap(tapersOf).map((r) => ({ ...r, patient_id: `DEV-${r.patient_id}` }));
+  const validate: { patient_id: string; features: Features; label: number }[] = [];
+  const score: { patient_id: string; features: Features }[] = [];
   for await (const batch of snapshotBatches({ groundTruth: true })) {
     for (const p of batch) {
-      for (const tp of p.groundTruth?.tapers ?? []) {
-        if (tp.flareWithin12m === null) continue;
-        train.push({ patient_id: p.id, features: featuresAt(p, new Date(tp.date)), label: tp.flareWithin12m });
-      }
+      validate.push(...tapersOf(p));
       const running = p.medications.filter((m) => !m.endDate && (m.drugClass === 'bDMARD' || m.drugClass === 'tsDMARD'));
       if (!running.length) continue;
       const f = featuresAt({ ...p, groundTruth: undefined }, now);
@@ -85,9 +91,17 @@ export async function runRiskPipeline(): Promise<TrainResult & { predicted: numb
   const t = await py<TrainResult>('/risk/train', { rows: train, feature_names: FEATURES, seed: 42, folds: 5 });
   if (!t.ok) return { ...t, predicted: 0 };
   const pr = await py<{ ok: boolean; model_version: string; predictions: { patient_id: string; risk: number; band: string; contributors: unknown[] }[] }>('/risk/predict', { rows: score });
+  // External validation on the clinic cohort's tapers (rank AUROC computed here, no library).
+  const ext = await py<{ predictions: { risk: number }[] }>('/risk/predict', { rows: validate });
+  const pairs = validate.map((v, i) => ({ y: v.label, p: ext.predictions[i]?.risk ?? 0 }));
+  const pos = pairs.filter((x) => x.y === 1), neg = pairs.filter((x) => x.y === 0);
+  let wins = 0;
+  for (const a of pos) for (const b of neg) wins += a.p > b.p ? 1 : a.p === b.p ? 0.5 : 0;
+  const external = { n: pairs.length, auroc: pos.length && neg.length ? Math.round((wins / (pos.length * neg.length)) * 1000) / 1000 : null };
+  if (t.metrics) Object.assign(t.metrics, { external, development_cohort: { patients: dev.length, seed: 777_001 } });
   await prisma.riskPrediction.deleteMany({});
   await prisma.riskPrediction.createMany({ data: pr.predictions.map((x) => ({ patientId: x.patient_id, modelVersion: pr.model_version, flareRisk12m: x.risk, riskBand: x.band, topContributors: x.contributors as Prisma.InputJsonValue, disclaimer: RISK_DISCLAIMER })) });
   await prisma.setting.upsert({ where: { key: 'risk.model' }, create: { key: 'risk.model', value: { version: t.model_version, metrics: t.metrics, importance: t.importance, trainedAt: now.toISOString(), features: [...FEATURES] } as unknown as Prisma.InputJsonValue }, update: { value: { version: t.model_version, metrics: t.metrics, importance: t.importance, trainedAt: now.toISOString(), features: [...FEATURES] } as unknown as Prisma.InputJsonValue } });
   await audit(null, 'risk.train', 'model:flare-after-taper', { version: t.model_version, n: train.length, predicted: pr.predictions.length });
-  return { ...t, predicted: pr.predictions.length };
+  return { ...t, predicted: pr.predictions.length, external };
 }

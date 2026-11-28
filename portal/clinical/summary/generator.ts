@@ -67,7 +67,7 @@ export async function verifyClaims(claims: Claim[], byRef: Map<string, Source>, 
   if (!checkable.length) return out;
   const p = await versionedPrompt('clinical.verifier');
   const body = checkable.map((c) => `Claim ${c.index}: ${c.text.replace(/\]\((R\d+)\)/g, ']')}\nSources:\n${c.refs.map((r) => `- ${byRef.get(r)?.text ?? '(unknown source)'}`).join('\n')}`).join('\n\n');
-  const { data } = await parseJson(p.text, body, Verdicts, 'verifier', 'verifier', 4000, { promptKey: p.key, promptVersion: p.version, subjectRef });
+  const { data } = await parseJson(p.text, `Today is ${new Date().toISOString().slice(0, 10)}.\n\n${body}`, Verdicts, 'verifier', 'verifier', 4000, { promptKey: p.key, promptVersion: p.version, subjectRef });
   for (const v of data.claims) out.set(v.index, { ok: v.supported && !v.instruction, reason: v.instruction ? 'Phrased as a treatment instruction.' : v.reason || 'Not supported by its cited sources.' });
   return out;
 }

@@ -127,7 +127,8 @@ export function detectConflicts(facts: ExtractedFactCandidate[], patient: Patien
     let detail: string | null = null;
     if (f.factType === 'joint_count' || (f.factType === 'score' && f.field === 'DAS28-CRP') || (f.factType === 'lab_value' && f.field === 'CRP')) {
       const r = record(f.field);
-      const tol = f.factType === 'joint_count' ? 0 : f.field === 'CRP' ? 0.15 : 0.06;
+      // Notes round scores to one decimal: a disagreement must exceed that rounding to count.
+      const tol = f.factType === 'joint_count' ? 0 : f.field === 'CRP' ? 0.15 : 0.11;
       if (r !== null && Math.abs(num(f.value) - r) > tol) detail = `Note states ${f.field} ${f.value}; structured record has ${r} for the same visit.`;
     } else if (f.factType === 'medication') {
       const at = new Date(note.authoredAt).getTime();

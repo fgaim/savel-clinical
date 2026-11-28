@@ -88,6 +88,14 @@ export async function ensureDemoPatients(cohort: PatientTimelineSnapshot[], coun
       create: { email, name, role: 'PATIENT', patientId: p.id, passwordHash: hash },
       update: { name, role: 'PATIENT', patientId: p.id },
     });
+    // A demo patient always has a visit coming up (with their primary rheumatologist).
+    if (!(await prisma.appointment.count({ where: { patientId: p.id, startsAt: { gte: new Date() } } }))) {
+      const when = new Date(Date.now() + (9 + i * 3) * 86_400_000);
+      while (when.getUTCDay() === 0 || when.getUTCDay() === 6) when.setTime(when.getTime() + 86_400_000);
+      when.setUTCHours(8 + i, 30, 0, 0);
+      const pat = await prisma.patient.findUnique({ where: { id: p.id }, select: { primaryClinicianId: true } });
+      await prisma.appointment.create({ data: { id: `${p.id}-APT-DEMO`, patientId: p.id, clinicianId: pat?.primaryClinicianId ?? null, startsAt: when, minutes: 30, kind: 'rheumatologist', reason: 'Routine follow-up' } });
+    }
     out.push({ email, patientId: p.id, name });
   }
   return out;

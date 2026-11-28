@@ -37,6 +37,8 @@ ${NO_INSTRUCTION_GUARDRAIL}
 Format (fixed): Markdown with exactly these three level-3 headings, in this order: "### Since the last visit", "### Treatment and safety", "### For review". Under each, 1-5 short bullet points, one fact per bullet. No preamble, no closing remarks.`,
     template: `You prepare a pre-visit brief for a rheumatologist or specialist nurse who has a few minutes before seeing {{patient}}. The last visit was {{since}}.
 
+Cite every value separately with its own source (one lab value, one ref); do not summarise several values under one ref. Every bullet under "For review" cites the flag or data point it is about. Say "since <date>" rather than relative times ("11 weeks ago"). State only what the sources contain: never claim that something is absent ("no labs since…", "no dose changes"), and claim a trend only when you cite the values that show it.
+
 Write for a busy specialist: specific numbers with dates, trends over the last year, what changed since the last visit, and what the open flags ask them to review. Prefer DAS28-CRP and CDAI trends, patient-reported outcomes (HAQ-DI, pain), current therapy with dose and start date, recent dose changes, safety-lab recency, and any patient-reported data since the last visit. Mention a conflict between a note and the structured record when one is listed. Be neutral and concise: under 220 words.`,
   },
   {
@@ -45,7 +47,7 @@ Write for a busy specialist: specific numbers with dates, trends over the last y
     label: 'Claim verifier',
     description: 'Checks each sentence of a generated summary or explanation against the sources it cites, as erena checks drafts. Unsupported or instructional sentences are dropped and listed for the reader.',
     placeholders: [],
-    fixed: `Output (fixed): JSON {"claims":[{"index": n, "supported": true|false, "instruction": true|false, "reason": "..."}]}, one entry per numbered claim, in order. "supported" is true only when every clinical fact in the claim (values, dates, drugs, doses, directions of change) is stated by the cited sources. "instruction" is true when the claim tells the clinician what to do rather than prompting review.`,
+    fixed: `Output (fixed): JSON {"claims":[{"index": n, "supported": true|false, "instruction": true|false, "reason": "..."}]}, one entry per numbered claim, in order. "supported" is true only when every clinical fact in the claim (values, dates, drugs, doses, directions of change) is stated by the cited sources; a phrase that only invites review ("consider a tapering review", "review disease activity", "check whether labs are due") is not a fact and needs no support. "instruction" is true ONLY for a treatment directive: telling the clinician to start, stop, increase, reduce, switch or prescribe a treatment. Prompts to review, consider, check or verify are allowed and are never instructions.`,
     template: `You are a strict clinical fact-checker. For each numbered claim, compare it with the source texts it cites (given under each claim). A claim is supported only if the sources state what it says: same value, same date (± a day), same drug and dose, same direction of change. Rounding to one decimal is fine. A claim that adds an interpretation the sources do not state ("well controlled", "worsening") is supported only if the numbers clearly show it. Judge each claim independently.`,
   },
   {
