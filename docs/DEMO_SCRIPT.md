@@ -1,62 +1,56 @@
-# Savel Clinical — 10-Minute Scripted Demo & Cost/Latency Report
+# Savel Clinical — 10-minute demo
 
-> **Reminder:** State clearly at the start of every demo: *"This is a research prototype running on synthetic data only. It is not a medical device and is not for clinical use."*
+For partners, incubators, grant reviewers and investors. Every patient is synthetic; say so once, at the start.
 
-## Demo Credentials (Local Docker Compose — `http://localhost:3200`)
+## Before the demo (5 minutes, once)
 
-- **Admin:** `CLINICAL_ADMIN_EMAIL` / `CLINICAL_ADMIN_PASSWORD` from `.env`
-- **Demo Clinician:** `clinician@clinical.savel.ai` / `clinician1234`
+1. `docker compose up -d` and open <http://localhost:3200>.
+2. Sign in as **Jonas Ek (Admin)** → Admin → Synthetic data:
+   - if the cohort is behind today, **Shift … days forward**;
+   - **Prepare demo content** (pre-visit briefs, explanations, clinic brief, evaluation, about 5 minutes and well under a dollar with the default models).
+3. Optional, for a frozen demo: Admin → Configuration → Pipeline → **Demo mode: serve cached AI outputs**.
 
----
+## The story
 
-## 10-Minute Walkthrough Script
+### 1. The problem, in one screen (1 min) · landing page `/`
 
-### 1. Clinical Worklist (2 min) — `/worklist`
-- Mention once that all data is synthetic and the prototype is not for clinical use.
-- Show the prioritized list sorted by severity (**Red · High Priority** → **Amber · Review** → **Green · Info**, always with text labels).
-- Filter by **Rule = R4** (*Candidate for tapering review*) and **Region = Stockholm**, then switch to **Rule = R3** (*Possible under-treatment*) and **Rule = R6** (*Safety labs overdue*).
-- Highlight the core design principle: **every flag is computed deterministically from structured data — no LLM is in the decision path.**
+"A rheumatologist sees hundreds of patients who stay in care for life. The record is scattered; guidelines say when to escalate and when to consider tapering; knowing *which* patient needs that, and *when*, is the hard part."
 
-### 2. Flag Detail & Human-in-the-Loop Review (2 min) — `/flags/[id]`
-- Open a **Red R3** or **Amber R4** flag.
-- Show:
-  1. Exact triggering structured records (`DAS28-CRP` observations and `MedicationStatement` dates).
-  2. Versioned rule ID (`R4 · v1.0.0-draft · draft, requires clinical validation`) and guideline citation (`EULAR-2022-REC10`).
-  3. Click **Generate Plain-Language Explanation** (routes through LMGuard).
-  4. **Acknowledge** or **Dismiss with reason** and add a clinician comment — explain that every action writes to the append-only audit log.
+### 2. Monday morning (2 min) · sign in as **Dr. Astrid Lindholm**
 
-### 3. Longitudinal Patient Timeline & Note Conflicts (2 min) — `/patients/[id]`
-- Open the patient timeline from the flag detail page.
-- Walk through the **DAS28-CRP longitudinal chart** (remission / low / moderate / high bands) overlaid with the **Medication Timeline** (csDMARD, bDMARD, tsDMARD, glucocorticoid, taper dates).
-- Scroll to **Clinical Notes & Extracted Facts**: highlight a patient with a **red CONFLICT badge** where free text says *"Patient reports self-reducing methotrexate to 10 mg/wk due to mild nausea"* while structured EHR still lists `15 mg/wk`. Both are preserved — structured data is never silently overwritten.
-- Point out the **Post-Taper Flare Risk (Experimental)** card with its explicit *"Experimental — trained on synthetic data — not clinically valid"* warning and per-feature attributions.
+- **Today**: her visits, each with latest activity, open flags and a brief already prepared; new red flags; patient-reported data from the portal; overdue safety labs.
+- **⌘K**: type a name to jump to any patient or flag.
 
-### 4. Pre-Visit Summary & PDF Export (1.5 min) — `/patients/[id]/summary`
-- Open **Pre-Visit Summary**.
-- Highlight the grounding telemetry badge: **100% of retained claims linked to source refs**, unsupported claims automatically dropped, and **no-instruction guardrail PASS**.
-- Click **Export PDF** (WeasyPrint) to show a clean one-page outpatient brief.
+### 3. One patient, years in one view (2 min) · open a patient from Today
 
-### 5. Evidence Q&A & Knowledge Base (1.5 min) — `/qa` & `/knowledge`
-- Ask a grounded clinical question: *"When does EULAR recommend considering bDMARD tapering, and what safety labs are needed for methotrexate?"* — show passage-level citations (`R1`, `R2`) and license attribution.
-- Ask an out-of-scope question — show explicit **abstention** when sources do not support an answer.
+- **Timeline**: DAS28-CRP over years on activity bands, every regimen as a swimlane (tapers lighter), visits and patient-reported entries, flag pins at their onset. Drag the slider back to diagnosis.
+- **Visits and notes**: facts highlighted in the note where they were read; a note that disagrees with the record is marked, and both are kept.
+- **Pre-visit brief**: one page; every bullet links to its data point; the verifier panel lists what it removed and why. Export as PDF.
 
-### 6. Rules Viewer, Evaluation Dashboard & Governance (1 min) — `/rules`, `/eval`, `/admin/audit`
-- Show `/rules`: all thresholds and drug monitoring intervals live in versioned YAML, visibly marked *draft, requires clinical validation*.
-- Show `/eval`: live precision/recall/F1 per rule against synthetic ground truth, 100% conflict detection, 100% summary source-link rate, and projected LLM costs.
-- Show `/admin/audit`: append-only audit trail and LMGuard spend/latency metering.
+### 4. Why is this patient flagged? (2 min) · open a red flag
 
----
+- The prompt for review ("possible under-treatment, consider treatment review"), the computed values, the triggering data, the **rule and its version**, the guideline passage, and a plain-language explanation.
+- **Acknowledge / snooze / dismiss with a reason**, comment with @mention, assign to the nurse: everything in the audit trail.
+- **Ask the assistant**: "What does the guideline say, and has this happened before?" It answers with citations, and says so when the sources don't support an answer.
 
-## Performance, Latency & Cost Report (200 Synthetic RA Patients)
+### 5. The clinic, and the money (1 min) · **Cohort insights**
 
-- **Deterministic rules evaluation (`R1–R8`):** `< 0.5 ms / patient` (200 patients evaluated in `< 100 ms` on a single CPU core, zero LLM cost).
-- **Projected LLM cost per patient per month** (assuming ~1 outpatient visit per 3 months: ~0.33 note extractions + ~0.33 pre-visit summaries + ~0.5 Q&A turns/month ≈ 4,000 input + 1,200 output tokens/patient/month via LMGuard):
+- Treat-to-target attainment over 24 months; **tapering-review candidates** (patients in sustained remission on full-dose biologics with no tapering review); safety-lab compliance; flags by clinician.
 
-| Model Alias (LMGuard) | Provider | Est. USD / Patient / Month | Est. USD / 1,000 Patients / Month |
-| --- | --- | --- | --- |
-| `glm-5.3-flash` | OpenRouter | \$0.0006 | \$0.60 |
-| `deepseek-v4-flash` | OpenRouter | \$0.0009 | \$0.90 |
-| `claude-haiku-5.5` | OpenRouter | \$0.0010 | \$1.00 |
-| `glm-5.2` | OpenRouter | \$0.0071 | \$7.10 |
-| `claude-sonnet-5.5` | OpenRouter | \$0.0200 | \$20.00 |
-| `qwen3-14b` (local) | Self-hosted Ollama | \$0.0000 | \$0.00 (infra only) |
+### 6. Trust, governance and validation (1.5 min)
+
+- **Rules**: thresholds are versioned configuration. Draft a change (e.g. tapering review after 12 months instead of 6), see the diff and the **backtest** (flags added and removed; precision and recall against ground truth). Sign in as **Dr. Helena Engström (Clinical lead)** to approve: the two-person rule.
+- **Evaluation**: rules precision, recall and lead time against ground truth from the latent simulation; extraction baseline vs LLM; 100% of kept summary claims sourced; verifier catch rate on planted false claims; Q&A citation accuracy; cost per patient-month per model, including local models.
+
+### 7. The patient side (30 s) · sign in as the **patient** persona
+
+- Their own timeline in plain language (English or Swedish), questionnaires and a symptom diary. No flags or risk scores. Their answers appear on the clinician's Today.
+
+## Close
+
+"Clinical logic on structured data, language models only where language is, every output traceable, and the habits of regulated software from day one. Next: registry validation with a research partner, then a clinic pilot."
+
+## If something goes wrong
+
+- No briefs or explanations: the deterministic fallback still writes them (labelled "deterministic-template"); or switch on demo mode.
+- Models unreachable: rules, flags, timelines and cohort insights never use a model and keep working.

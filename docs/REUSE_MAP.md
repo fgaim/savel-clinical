@@ -1,16 +1,17 @@
-# Reuse Map — Savel Clinical Prototype
+# Reuse map — Savel Clinical (v2)
 
-Mapping each capability in [PROTOTYPE_SPEC.md](./PROTOTYPE_SPEC.md) to reuse, adaptation, or net-new clinical code.
-
-| Capability | Classification | Platform Layer (`portal/lib/`, infra) | Clinical Layer (`portal/clinical/`, `config/`, `clinical-py/`) |
+| Capability (spec) | Reused | Adapted | Built new |
 | --- | --- | --- | --- |
-| **Platform Core** (Auth, RBAC, Audit, Config, CSP, Rate Limiting, LMGuard, WeasyPrint, CI/CD) | **Reused / Lightly Adapted** | NextAuth v5 + TOTP, `CLINICIAN`/`ADMIN` roles, `AuditLog`, `lib/config.ts`, `proxy.ts` nonce CSP, `lmguard/`, `weasyprint/`, `docker-compose*.yml`, `.github/workflows/ci.yml` | None |
-| **4.1 Synthetic Patients** | **Built New** | Prisma + Postgres storage | `portal/clinical/synthetic/` deterministic seeded generator (200–1,000 RA patients), `config/synthetic/ra-cohort.v1.yaml`, FHIR-aligned models (`Patient`, `Encounter`, `Observation`, `MedicationStatement`, `ClinicalNote`), separate ground-truth labels |
-| **4.2 Ingestion & Note Extraction** | **Adapted + Built New** | BullMQ worker (`workers/index.ts`), `lib/llm.ts` (`parseJson` + Zod retry) | `portal/clinical/extraction/` structured fact extractor with source character spans, confidence scores, and conflict detection (never overwrites structured data) |
-| **4.3 Knowledge Layer** (EULAR, EMA SmPC, PubMed) | **Reused & Adapted** | `KbDocument` / `KbChunk` + `lib/retrieval.ts` (Postgres FTS + IDF + reliability tier + page anchors) | `config/knowledge/sources.yaml` with license terms, `portal/clinical/knowledge/` seed + PubMed NCBI ingestion |
-| **4.4 Deterministic Rules Engine (R1–R8)** | **Built New** | Flag persistence + audit trail | `portal/clinical/rules/` pure stateless deterministic evaluator, `config/rules/ra-rules.v1.yaml`, `config/drugs/ra-monitoring.v1.yaml`, golden patient test suite in CI |
-| **4.5 Experimental Risk Model** | **Built New** | `clinical-py/` FastAPI sidecar (follows `collector/` Python/uv pattern) | `clinical-py/app/risk_model.py` (regularized logistic regression on synthetic features + calibration + feature attributions) + `portal/clinical/risk/` client |
-| **4.6 LLM Services** (Extraction, Pre-visit Summary, Flag Explanation, Evidence Q&A) | **Adapted** | `lib/llm.ts` (LMGuard), `lib/prompts.ts` (editable + code-locked `fixed` guardrails), `lib/citations.ts` (`R1..Rn` ref resolution) | `portal/clinical/prompts.ts`, `portal/clinical/summary/` (claim verifier dropping unsupported claims + non-instruction guardrail), `portal/clinical/qa/` (patient + KB evidence Q&A) |
-| **4.7 Application Screens** | **Adapted + Built New** | Layout shell, multi-theme CSS, `DataTable`, `ui.tsx` | Worklist (`/worklist`), Patient Timeline (`/patients/[id]`), Flag Detail (`/flags/[id]`), Pre-visit Summary (`/patients/[id]/summary`), Evidence Q&A (`/qa`), Rules Viewer (`/rules`), Knowledge Base (`/knowledge`), Evaluation Dashboard (`/eval`), Admin (`/admin/*`) |
-| **4.8 Governance** | **Reused & Adapted** | `AuditLog`, `LlmUsage` spend/latency tracking, `PromptOverride`, RBAC | Rule/model/prompt version stamping on every `ClinicalFlag` and `AuditLog`, `docs/TRACEABILITY.md` |
-| **5. Evaluation & Golden Tests** | **Adapted + Built New** | `EvalRun` persistence, `/eval` dashboard | `portal/clinical/eval/` metrics (rules P/R/lead-time, extraction F1/conflict rate, summary 100% source-link rate, Q&A citation accuracy, risk AUROC/calibration, latency & $/patient/month) + Vitest golden tests |
+| Platform core: auth, MFA, RBAC, CSP, audit, settings, jobs, schedules, spend, notifications | erena portal | Five clinical roles, patient area, role-based home | — |
+| UI shell and design system | erena shell, savel-core themes and conventions | Clinical navigation, teal theme, Savel Clinical mark, ⌘K (cmdk + Radix) | ECharts timeline and charts |
+| 4.1 Synthetic patients | — | — | Latent-state simulator, clinician model, bilingual notes, independent ground truth |
+| 4.2 Ingestion and extraction | erena LLM JSON parsing | — | LLM + baseline extractors, spans, conflict detection |
+| 4.3 Knowledge | erena retrieval, ingestion, citations; erena collector extraction | Clinical kinds, licences, cite keys, sections | Registry for EULAR, EMA EPARs, PubMed |
+| 4.4 Rules engine | — | v1 engine kept and extended (as-of evaluation, onsets, lookbacks) | Versioned RuleSets, backtest, approval, flag lifecycle |
+| 4.5 Risk model | — | — | Development-cohort training, external validation, attributions |
+| 4.6 LLM services | erena Warsay, prompt registry, LMGuard | Generic assistant, versioned prompts | Clinical tools, brief generator + verifier, explanations, clinic brief |
+| 4.7 Screens | erena knowledge, chat, notifications, settings, admin pages | Clinical wording and data | Today, Worklist, Patient 360, Flag detail, Brief, Cohort insights, Rules studio, Evaluation, Briefs, patient portal |
+| 4.8 Governance | erena audit, LLM metering | Prompt version and subject reference per call | Traceability matrix, rule-version stamping |
+| 5 Evaluation | erena eval run storage | — | Harness and dashboard |
+
+Disabled or removed: see PROVENANCE.md.

@@ -1,38 +1,37 @@
-# Provenance Record — Savel Clinical
+# Provenance — Savel Clinical
 
-This repository is an independent prototype fork built from `erena.fyi` with conventions aligned to `savel-core`. There are **no runtime dependencies or cross-repo imports** on either source repository.
+Savel Clinical is an independent fork. There are **no runtime dependencies on, or imports from**, the Savel or erena.fyi repositories: everything needed was copied, and is recorded here.
 
-## Base Platform Source
+## Base
 
-| Repository | Commit SHA | Role |
+| Source | Commit | How |
 | --- | --- | --- |
-| `erena.fyi` | `462c76966a13c3c45a9502e80b394ea69d3d3f73` | Base platform architecture, portal/worker pattern, LMGuard, WeasyPrint, citation resolution, prompt registry, audit log, evaluation harness, and UI building blocks |
-| `savel-core` | `53815947023cb302026037d8b19e8194ea298211` | Design conventions, multi-theme CSS system, Dokploy deployment conventions |
+| `erena.fyi` portal | `462c76966a13c3c45a9502e80b394ea69d3d3f73` | Imported **verbatim** (commit `6a8ec57`), then domain modules removed and the remainder adapted (commit `dbfbaad`) |
+| `erena.fyi` `lmguard/`, `weasyprint/` | `462c769…` | Copied with branding changes |
+| `savel-core` | `53815947023cb302026037d8b19e8194ea298211` | Design conventions, theme system, landing and sign-in layout, omni-search pattern, logo mark |
 
-## Copied Modules
+## Kept from erena (platform), adapted where noted
 
-### From `erena.fyi` (`462c76966a13c3c45a9502e80b394ea69d3d3f73`)
-
-| Destination | Source Path | Modification |
+| Area | Files | Changes |
 | --- | --- | --- |
-| `lmguard/` | `lmguard/` | Adapted header/comments for Savel Clinical; kept LiteLLM routing, spend caps, Redis cache |
-| `weasyprint/` | `weasyprint/` | Copied as-is for PDF export of pre-visit summaries |
-| `portal/lib/citations.ts` | `portal/lib/citations.ts` | Copied as-is (ref-based citation resolution `R1..Rn`) |
-| `portal/lib/audit.ts` | `portal/lib/audit.ts` | Copied as-is (append-only `AuditLog`) |
-| `portal/lib/prisma.ts` | `portal/lib/prisma.ts` | Copied as-is (`@prisma/adapter-pg` singleton) |
-| `portal/lib/logger.ts` | `portal/lib/logger.ts` | Adapted app name to `savel-clinical` |
-| `portal/lib/api-error.ts` | `portal/lib/api-error.ts` | Copied as-is |
-| `portal/lib/datetime.ts` | `portal/lib/datetime.ts` | Copied as-is |
-| `portal/lib/mfa.ts` | `portal/lib/mfa.ts` | Copied as-is (TOTP MFA) |
-| `portal/lib/login-ticket.ts` | `portal/lib/login-ticket.ts` | Copied as-is |
-| `portal/lib/themes.ts` | `portal/lib/themes.ts` | Copied as-is (multi-theme system) |
-| `portal/components/{toast,auto-form,search-input,theme-picker,copy-button,submit-button,markdown}.tsx` | `portal/components/*` | Copied as-is |
-| `portal/prisma.config.ts`, `portal/vitest.config.ts`, `portal/tsconfig.json`, `portal/next.config.ts`, `portal/entrypoint.sh`, `portal/postcss.config.mjs`, `portal/eslint.config.mjs` | `portal/*` | Adapted branding/paths for Savel Clinical |
+| Shell | `components/layout/sidebar.tsx`, `section-nav.tsx`, `ui.tsx`, `data-table.tsx`, `toast.tsx`, `theme-picker.tsx`, `when.tsx`, `avatar.tsx`, `photo-field.tsx`, `markdown*.tsx`, `editor/*` | Clinical navigation (staff, admin, patient areas), ⌘K search button; clinical badges replace erena's |
+| Auth & security | `lib/auth*.ts`, `mfa.ts`, `login-ticket.ts`, `rate-limit.ts`, `require-auth.ts`, `proxy.ts` | Five roles, `ANY` access, role-based home; cookie/salt names; public paths |
+| Settings registry | `lib/settings.ts`, `config-groups.ts`, admin config pages | Clinical model tasks, features, pipeline, clinical and schedule settings |
+| LLM gateway client | `lib/llm.ts`, `spend.ts`, `budget.ts` | Governance metadata (prompt key/version, subject reference) on every call |
+| Prompt registry | `lib/prompts.ts` | Pluggable (`registerPrompts`), content-hash versions |
+| Assistant | `lib/warsay/*` → `lib/assistant/*`, `components/chat/*`, chat routes | Generic tools injected by the caller; clinical starters; no proposals |
+| Collaboration | `components/discussion.tsx`, `comment-box.tsx`, `lib/notify.ts`, notifications pages | Comments and assignment on flags; clinical notification types |
+| Operations | `lib/queue.ts`, `jobs.ts`, `schedules.ts`, admin jobs/schedules/spend/audit/users/prompts pages | Clinical queues and schedules |
+| Knowledge | `lib/retrieval.ts`, `lib/pipeline/kb.ts` → `lib/kb-ingest.ts`, knowledge pages | Clinical source kinds, licence and cite key, sections; no web search |
+| Citations | `lib/citations.ts` | Unchanged |
+| Sidecar extraction | `collector/app/main.py` (`/extract`, `/extract-pdf`, SSRF guard) → `clinical-py/app/main.py` | Trimmed to extraction only |
 
-## Disabled / Removed from `erena.fyi`
+## Removed from erena
 
-The following services, routes, and domain modules from `erena.fyi` were intentionally omitted because Savel Clinical does not need them:
+Items and triage, actors, narratives, networks, claims and fact-checks, sources and collection, drafts, articles and publishing, the public site, subscribers and community, bookmarks, watch topics, web push, speech, MCP server, web search, and their tables, routes, tests and scripts.
 
-- **Services:** `searxng`, `phonon` (TTS), and social/news scrapers in `collector/` (RSS, GDELT, Reddit, Telegram, YouTube, Wikipedia, Wayback).
-- **App routes & features:** `extension/` (browser capture), `articles/`, public site `/p/*`, community directory, email subscribers/newsletters, web-push notifications, narrative radar, actor/entity registry, network coordination analysis, social drafting/posting.
-- **Database tables:** `Source`, `Item`, `UrlAlias`, `ItemBookmark`, `ItemVote`, `ItemResponse`, `Entity`, `EntityMerge`, `EntityAccount`, `EntityAttribute`, `Draft`, `Brief`, `Subscriber`, `Claim`, `ClaimOccurrence`, `Narrative`, `NetworkRun`, `ScanRun`, `WatchTopic`, `BootstrapRun`.
+## Built new (clinical layer)
+
+`portal/clinical/*` (simulator, rules runtime, extraction, summaries, explanations, briefs, assistant tools, risk model, evaluation, patient portal, actions), `config/*`, clinical screens under `app/(app)`, `app/(patient)`, `app/(admin)/admin/data`, `components/clinical/*`, and the clinical-py risk and PubMed endpoints.
+
+The v1 rewrite (commits up to `71c65ab`) was replaced. Its database is kept as `clinical_db_v1_backup`.
