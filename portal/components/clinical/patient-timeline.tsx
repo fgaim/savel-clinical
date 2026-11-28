@@ -8,6 +8,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from 'next-themes';
+import { useRouter } from 'next/navigation';
 import * as echarts from 'echarts/core';
 import { LineChart, ScatterChart, CustomChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent, DataZoomComponent, MarkAreaComponent, MarkLineComponent, LegendComponent, AxisPointerComponent } from 'echarts/components';
@@ -49,6 +50,7 @@ export function PatientTimeline({ data, initialYears = 3 }: { data: TimelineData
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
   const { resolvedTheme } = useTheme();
+  const router = useRouter();
   const [metric, setMetric] = useState<'das' | 'cdai'>('das');
 
   const drugs = useMemo(() => {
@@ -56,7 +58,7 @@ export function PatientTimeline({ data, initialYears = 3 }: { data: TimelineData
     for (const m of data.meds) first.set(m.drug, Math.min(first.get(m.drug) ?? Infinity, new Date(m.start).getTime()));
     return [...first.entries()].sort((a, b) => a[1] - b[1]).map(([d]) => d);
   }, [data.meds]);
-  const lanes = [...drugs, 'Visits'];
+  const lanes = useMemo(() => [...drugs, 'Visits'], [drugs]);
   const laneHeight = 26;
   const height = 330 + lanes.length * laneHeight + 70;
 
@@ -71,11 +73,11 @@ export function PatientTimeline({ data, initialYears = 3 }: { data: TimelineData
       if (typeof target === 'string') {
         const el = document.getElementById(`e-${target}`);
         if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); history.replaceState(null, '', `#e-${target}`); }
-        else if (target.startsWith('flag:')) window.location.href = `/flags/${target.slice(5)}`;
+        else if (target.startsWith('flag:')) router.push(`/flags/${target.slice(5)}`);
       }
     });
     return () => { window.removeEventListener('resize', onResize); chart.current?.dispose(); chart.current = null; };
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     const c = chart.current;

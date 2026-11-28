@@ -28,7 +28,7 @@ export const tableFeatureSet = tableFeatures({
   columnSizingFeature, columnResizingFeature, columnPinningFeature,
 });
 export type Features = typeof tableFeatureSet;
-export type Column<T extends Record<string, unknown>> = ColumnDef<Features, T, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+export type Column<T extends Record<string, unknown>> = ColumnDef<Features, T, any>;
 export const columnHelper = <T extends Record<string, unknown>>() => createColumnHelper<Features, T>();
 
 export type BulkAction = { op: string; label: string; danger?: boolean; confirm?: string };

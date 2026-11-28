@@ -31,12 +31,14 @@ function Figure({ src, alt }: { src?: string | Blob; alt?: string }) {
   );
 }
 
+function AnchoredH2({ children }: { children?: ReactNode }) {
+  return <h2 id={slugify(textOf(children))} className="scroll-mt-6">{children}</h2>;
+}
+function AnchoredH3({ children }: { children?: ReactNode }) {
+  return <h3 id={slugify(textOf(children))} className="scroll-mt-6">{children}</h3>;
+}
+
 export function Markdown({ children, anchors = false, figures = false }: { children: string; anchors?: boolean; figures?: boolean }) {
-  const heading = (Tag: 'h2' | 'h3') => {
-    const H = ({ children: c }: { children?: ReactNode }) => <Tag id={slugify(textOf(c))} className="scroll-mt-6">{c}</Tag>;
-    H.displayName = Tag;
-    return H;
-  };
   return (
     <div className="prose prose-sm max-w-none dark:prose-invert prose-a:text-[var(--flag-blue)] prose-code:before:content-none prose-code:after:content-none">
       <ReactMarkdown
@@ -44,7 +46,7 @@ export function Markdown({ children, anchors = false, figures = false }: { child
         components={{
           // Links inside the app stay in the tab; anything external opens a new one.
           a: ({ href, ...p }) => (href?.startsWith('/') || href?.startsWith('#') ? <a href={href} {...p} /> : <a href={href} {...p} target="_blank" rel="noopener noreferrer" />),
-          ...(anchors ? { h2: heading('h2'), h3: heading('h3') } : {}),
+          ...(anchors ? { h2: AnchoredH2, h3: AnchoredH3 } : {}),
           ...(figures ? { img: Figure } : {}),
         }}
       >

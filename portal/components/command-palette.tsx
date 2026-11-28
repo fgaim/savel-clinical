@@ -58,16 +58,17 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [hits, setHits] = useState<Hit[]>([]);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
+  // Clear the query when the palette closes (state adjusted during render, not in an effect).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (!open) setQ('');
-  }, [open]);
+  }
+  const term = q.trim();
+  const shown = term.length < 2 ? [] : hits;
 
   useEffect(() => {
-    const term = q.trim();
-    if (term.length < 2) {
-      setHits([]);
-      return;
-    }
+    if (term.length < 2) return;
     const ctl = new AbortController();
     const t = setTimeout(async () => {
       setLoading(true);
@@ -84,14 +85,14 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       clearTimeout(t);
       ctl.abort();
     };
-  }, [q]);
+  }, [term]);
 
   const go = (href: string) => {
     onOpenChange(false);
     router.push(href);
   };
 
-  const groups = (['patient', 'flag', 'kb'] as const).map((k) => ({ k, items: hits.filter((h) => h.kind === k) })).filter((g) => g.items.length);
+  const groups = (['patient', 'flag', 'kb'] as const).map((k) => ({ k, items: shown.filter((h) => h.kind === k) })).filter((g) => g.items.length);
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>

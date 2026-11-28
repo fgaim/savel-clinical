@@ -38,7 +38,7 @@ export default async function ChatHome() {
       </div>
       {chats.length > 0 && (
         <div className="mt-10 lg:hidden">
-          <ChatHistory chats={chats.map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt.toISOString(), shared: !!c.sharedAt }))} />
+          <ChatHistory chats={chats.map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt.toISOString(), shared: !!c.sharedAt }))} now={Date.now()} />
         </div>
       )}
     </div>

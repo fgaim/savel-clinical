@@ -18,7 +18,7 @@ export default async function ChatLayout({ children }: { children: React.ReactNo
   return (
     <div className="-my-6 flex h-[calc(100dvh-3.5rem)] gap-8 md:h-dvh">
       <aside className="hidden w-60 shrink-0 overflow-y-auto py-6 [scrollbar-width:thin] lg:block">
-        <ChatHistory chats={chats.map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt.toISOString(), shared: !!c.sharedAt }))} />
+        <ChatHistory chats={chats.map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt.toISOString(), shared: !!c.sharedAt }))} now={Date.now()} />
       </aside>
       <div className="flex min-h-0 min-w-0 max-w-4xl flex-1 flex-col">{children}</div>
     </div>

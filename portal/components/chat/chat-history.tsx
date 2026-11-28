@@ -5,9 +5,8 @@ import { usePathname } from 'next/navigation';
 import { Plus, Users } from 'lucide-react';
 
 /** The member's chats, newest first, grouped by when they were last used. */
-export function ChatHistory({ chats }: { chats: { id: string; title: string; updatedAt: string; shared: boolean }[] }) {
+export function ChatHistory({ chats, now }: { chats: { id: string; title: string; updatedAt: string; shared: boolean }[]; now: number }) {
   const path = usePathname();
-  const now = Date.now();
   const groups: [string, typeof chats][] = [['Today', []], ['This week', []], ['Earlier', []]];
   for (const c of chats) {
     const age = now - new Date(c.updatedAt).getTime();

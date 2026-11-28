@@ -42,8 +42,13 @@ function summary(result: string): string {
 const BARE_URL = /(?<!\]\()https?:\/\/[^\s<>)\]]+/g;
 
 /** The finished answer: refs as links, and no URL the model wrote itself. */
+const GENERIC = /^(record|source|sources|here|link|data|note|flag|ref|this|see)$/i;
+
 export function finishAnswer(text: string, cites: Citations): string {
-  const { markdown } = cites.resolve(text);
+  // A citation labelled with a generic word ("record") shows the source's own label instead.
+  const known = new Set(cites.entries().map((e) => e.ref));
+  const labelled = text.replace(/\[([^\]]+)\]\((R\d+)\)/g, (m, anchor: string, ref: string) => (GENERIC.test(anchor.trim()) && known.has(ref) ? `[${ref}](${ref})` : m));
+  const { markdown } = cites.resolve(labelled);
   return markdown.replace(BARE_URL, (u) => (cites.has(u.replace(/[.,;:]+$/, '')) ? u : '')).replace(/[ \t]{2,}/g, ' ').trim();
 }
 
