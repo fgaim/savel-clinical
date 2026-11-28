@@ -1,0 +1,398 @@
+/**
+ * Deterministic, Explainable Clinical Rules Engine (Section 4.4).
+ *
+ * Principle 1: NO LLM IN THE DECISION PATH.
+ * Inputs come strictly from the patient's structured timeline and versioned YAML config.
+ * Every produced flag links to triggering event IDs, computed values, rule version, and citation.
+ */
+import { loadDrugMonitoring, loadRuleset, type DrugMonitoringConfig, type RuleDef, type RulesetConfig } from '@/clinical/config-loader';
+import type {
+  DiseaseActivityCategory,
+  EvaluatedFlag,
+  PatientTimelineSnapshot,
+  TimelineMedication,
+  TimelineObservation,
+} from '@/clinical/types';
+
+const MS_PER_DAY = 86_400_000;
+
+function daysBetween(a: Date, b: Date): number {
+  return Math.round((b.getTime() - a.getTime()) / MS_PER_DAY);
+}
+
+function interpolate(template: string, vars: Record<string, string | number>): string {
+  let out = template;
+  for (const [k, v] of Object.entries(vars)) {
+    out = out.replaceAll(`{{${k}}}`, String(v));
+  }
+  return out;
+}
+
+export function classifyDas28Crp(value: number, rule: RuleDef): DiseaseActivityCategory {
+  const t = (rule.thresholds?.das28_crp ?? { remission_lt: 2.6, low_lte: 3.2, moderate_lte: 5.1 }) as {
+    remission_lt: number;
+    low_lte: number;
+    moderate_lte: number;
+  };
+  if (value < t.remission_lt) return 'remission';
+  if (value <= t.low_lte) return 'low';
+  if (value <= t.moderate_lte) return 'moderate';
+  return 'high';
+}
+
+export function classifyCdai(value: number, rule: RuleDef): DiseaseActivityCategory {
+  const t = (rule.thresholds?.cdai ?? { remission_lte: 2.8, low_lte: 10.0, moderate_lte: 22.0 }) as {
+    remission_lte: number;
+    low_lte: number;
+    moderate_lte: number;
+  };
+  if (value <= t.remission_lte) return 'remission';
+  if (value <= t.low_lte) return 'low';
+  if (value <= t.moderate_lte) return 'moderate';
+  return 'high';
+}
+
+function sortedByCode(observations: TimelineObservation[], code: string): TimelineObservation[] {
+  return observations
+    .filter((o) => o.code === code && o.valueNum !== null)
+    .sort((a, b) => new Date(a.observedAt).getTime() - new Date(b.observedAt).getTime());
+}
+
+function activeMeds(medications: TimelineMedication[], refDate: Date): TimelineMedication[] {
+  return medications.filter((m) => {
+    if (m.status === 'stopped') return false;
+    if (m.endDate && new Date(m.endDate) <= refDate) return false;
+    return new Date(m.startDate) <= refDate;
+  });
+}
+
+function makeFlag(
+  rule: RuleDef,
+  title: string,
+  promptForReview: string,
+  triggeringEventIds: string[],
+  computedValues: Record<string, string | number | boolean | null>,
+): EvaluatedFlag {
+  return {
+    ruleId: rule.id,
+    ruleVersion: rule.version,
+    ruleName: rule.name,
+    ruleValidationStatus: rule.validation_status,
+    severity: rule.severity,
+    title,
+    promptForReview,
+    citationKey: rule.citation_key,
+    citationText: rule.citation_text,
+    triggeringEventIds,
+    computedValues,
+  };
+}
+
+export function evaluatePatientRules(
+  patient: PatientTimelineSnapshot,
+  referenceDate = new Date('2026-11-28T00:00:00Z'),
+  ruleset?: RulesetConfig,
+  drugMonitoring?: DrugMonitoringConfig,
+): EvaluatedFlag[] {
+  const rs = ruleset ?? loadRuleset();
+  const dm = drugMonitoring ?? loadDrugMonitoring();
+  const byId = new Map(rs.rules.map((r) => [r.id, r]));
+  const flags: EvaluatedFlag[] = [];
+
+  const dasList = sortedByCode(patient.observations, 'DAS28-CRP');
+  const cdaiList = sortedByCode(patient.observations, 'CDAI');
+  const latestDas = dasList.at(-1) ?? null;
+  const latestCdai = cdaiList.at(-1) ?? null;
+  const currentMeds = activeMeds(patient.medications, referenceDate);
+
+  // R1: Disease activity category (INFO)
+  const r1 = byId.get('R1');
+  if (r1 && (latestDas || latestCdai)) {
+    const useDas = Boolean(latestDas);
+    const obs = (useDas ? latestDas : latestCdai)!;
+    const category = useDas ? classifyDas28Crp(obs.valueNum!, r1) : classifyCdai(obs.valueNum!, r1);
+    flags.push(
+      makeFlag(
+        r1,
+        `Disease activity: ${category}`,
+        interpolate(r1.prompt_template, { category, metric: obs.code, value: obs.valueNum! }),
+        [obs.id],
+        { category, metric: obs.code, value: obs.valueNum!, observedAt: obs.observedAt },
+      ),
+    );
+  }
+
+  // Latest DMARD start/change for R2 & R3
+  const dmards = currentMeds
+    .filter((m) => m.drugClass === 'csDMARD' || m.drugClass === 'bDMARD' || m.drugClass === 'tsDMARD')
+    .sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime());
+  const latestDmard = dmards[0] ?? null;
+
+  // R2: Treat-to-target, no improvement within ~3 months
+  const r2 = byId.get('R2');
+  if (r2 && latestDmard && latestDas) {
+    const daysSinceChange = daysBetween(new Date(latestDmard.startDate), referenceDate);
+    const minDays = r2.windows?.min_days_since_change ?? 75;
+    const maxDays = r2.windows?.max_days_since_change ?? 180;
+    const lookback = r2.windows?.baseline_lookback_days ?? 45;
+    const minDrop = Number(r2.thresholds?.min_das28_drop ?? 0.6);
+    const activeGt = Number(r2.thresholds?.active_das28_gt ?? 3.2);
+
+    if (daysSinceChange >= minDays && daysSinceChange < maxDays && latestDas.valueNum! > activeGt) {
+      const startMs = new Date(latestDmard.startDate).getTime();
+      const baseline = dasList.find((o) => {
+        const diff = (new Date(o.observedAt).getTime() - startMs) / MS_PER_DAY;
+        return diff >= -lookback && diff <= 30 && o.id !== latestDas.id;
+      });
+      if (baseline && baseline.valueNum! - latestDas.valueNum! < minDrop) {
+        const drop = Math.round((baseline.valueNum! - latestDas.valueNum!) * 100) / 100;
+        flags.push(
+          makeFlag(
+            r2,
+            'Review treatment (no 3-month improvement)',
+            interpolate(r2.prompt_template, {
+              drug: latestDmard.drugName,
+              baseline: baseline.valueNum!,
+              current: latestDas.valueNum!,
+            }),
+            [latestDmard.id, baseline.id, latestDas.id],
+            {
+              drug: latestDmard.drugName,
+              daysSinceChange,
+              baselineDas28: baseline.valueNum!,
+              currentDas28: latestDas.valueNum!,
+              das28Drop: drop,
+            },
+          ),
+        );
+      }
+    }
+  }
+
+  // R3: Treat-to-target, target not reached by 6 months
+  const r3 = byId.get('R3');
+  if (r3 && latestDmard && latestDas) {
+    const daysSinceChange = daysBetween(new Date(latestDmard.startDate), referenceDate);
+    const minDays = r3.windows?.min_days_since_change ?? 165;
+    const targetLte = Number(r3.thresholds?.target_das28_lte ?? 3.2);
+    if (daysSinceChange >= minDays && latestDas.valueNum! > targetLte) {
+      flags.push(
+        makeFlag(
+          r3,
+          'Possible under-treatment — review target',
+          interpolate(r3.prompt_template, { drug: latestDmard.drugName, current: latestDas.valueNum! }),
+          [latestDmard.id, latestDas.id],
+          {
+            drug: latestDmard.drugName,
+            daysSinceChange,
+            currentDas28: latestDas.valueNum!,
+            targetDas28Lte: targetLte,
+          },
+        ),
+      );
+    }
+  }
+
+  // R4: Sustained remission on full-dose advanced therapy without tapering review
+  const r4 = byId.get('R4');
+  if (r4 && dasList.length >= 2) {
+    const targetClasses = r4.target_drug_classes ?? ['bDMARD', 'tsDMARD'];
+    const remThreshold = Number(r4.thresholds?.remission_das28_lt ?? 2.6);
+    const minMonths = r4.windows?.min_remission_months ?? 6;
+    const minVisits = r4.windows?.min_remission_visits ?? 2;
+    const graceMonths = r4.windows?.tapering_review_grace_months ?? 12;
+
+    const fullDoseAdv = currentMeds.find(
+      (m) => targetClasses.includes(m.drugClass) && m.isFullDose && m.status === 'active',
+    );
+    if (fullDoseAdv) {
+      const recentReview =
+        fullDoseAdv.taperingReviewAt &&
+        daysBetween(new Date(fullDoseAdv.taperingReviewAt), referenceDate) < graceMonths * 30;
+
+      if (!recentReview) {
+        // Count consecutive trailing remission visits
+        const trailingRem: TimelineObservation[] = [];
+        for (let i = dasList.length - 1; i >= 0; i--) {
+          if (dasList[i]!.valueNum! < remThreshold) trailingRem.unshift(dasList[i]!);
+          else break;
+        }
+        if (trailingRem.length >= minVisits) {
+          const spanDays = daysBetween(new Date(trailingRem[0]!.observedAt), new Date(trailingRem.at(-1)!.observedAt));
+          const spanMonths = Math.round((spanDays / 30) * 10) / 10;
+          if (spanDays >= minMonths * 28) {
+            flags.push(
+              makeFlag(
+                r4,
+                'Candidate for tapering review',
+                interpolate(r4.prompt_template, { months: spanMonths, drug: fullDoseAdv.drugName }),
+                [fullDoseAdv.id, ...trailingRem.map((o) => o.id)],
+                {
+                  drug: fullDoseAdv.drugName,
+                  drugClass: fullDoseAdv.drugClass,
+                  remissionMonths: spanMonths,
+                  remissionVisits: trailingRem.length,
+                  latestDas28: trailingRem.at(-1)!.valueNum!,
+                },
+              ),
+            );
+          }
+        }
+      }
+    }
+  }
+
+  // R5: Prolonged glucocorticoid exposure
+  const r5 = byId.get('R5');
+  if (r5) {
+    const maxDays = r5.windows?.max_duration_days ?? 90;
+    const gc = currentMeds.find((m) => m.drugClass === 'glucocorticoid');
+    if (gc) {
+      const days = daysBetween(new Date(gc.startDate), referenceDate);
+      if (days > maxDays) {
+        flags.push(
+          makeFlag(
+            r5,
+            'Review glucocorticoid taper',
+            interpolate(r5.prompt_template, { drug: gc.drugName, dose: gc.dose, unit: gc.doseUnit, days }),
+            [gc.id],
+            { drug: gc.drugName, dose: gc.dose, unit: gc.doseUnit, durationDays: days, maxDays },
+          ),
+        );
+      }
+    }
+  }
+
+  // R6: Safety monitoring labs overdue
+  const r6 = byId.get('R6');
+  if (r6) {
+    for (const med of currentMeds) {
+      const spec = dm.drugs[med.drugName.toLowerCase()];
+      if (!spec) continue;
+      // Only check if patient has been on the drug for at least half the monitoring interval
+      if (daysBetween(new Date(med.startDate), referenceDate) < Math.min(30, spec.interval_days)) continue;
+
+      const missingLabs: string[] = [];
+      const labIds: string[] = [];
+      let oldestAgeDays = 0;
+
+      for (const labCode of spec.required_labs) {
+        const labs = sortedByCode(patient.observations, labCode);
+        const latestLab = labs.at(-1);
+        if (!latestLab) {
+          missingLabs.push(labCode);
+          oldestAgeDays = Math.max(oldestAgeDays, spec.interval_days + 1);
+        } else {
+          const age = daysBetween(new Date(latestLab.observedAt), referenceDate);
+          if (age > spec.interval_days) {
+            missingLabs.push(labCode);
+            labIds.push(latestLab.id);
+            oldestAgeDays = Math.max(oldestAgeDays, age);
+          }
+        }
+      }
+
+      if (missingLabs.length > 0) {
+        flags.push(
+          makeFlag(
+            r6,
+            `Safety labs overdue (${med.drugName})`,
+            interpolate(r6.prompt_template, {
+              drug: med.drugName,
+              missing_labs: missingLabs.join(', '),
+              interval_days: spec.interval_days,
+            }),
+            [med.id, ...labIds],
+            {
+              drug: med.drugName,
+              missingLabs: missingLabs.join(', '),
+              intervalDays: spec.interval_days,
+              daysSinceLastLab: oldestAgeDays,
+            },
+          ),
+        );
+        break; // One consolidated safety flag per patient to reduce alert fatigue
+      }
+    }
+  }
+
+  // R7: Possible flare after taper
+  const r7 = byId.get('R7');
+  if (r7 && dasList.length >= 2) {
+    const windowDays = r7.windows?.post_taper_days ?? 180;
+    const minRise = Number(r7.thresholds?.min_das28_rise ?? 0.6);
+    const flareGte = Number(r7.thresholds?.flare_das28_gte ?? 2.6);
+
+    const taperedMed = patient.medications
+      .filter((m) => m.status === 'tapered')
+      .sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+
+    if (taperedMed) {
+      const taperDate = new Date(taperedMed.startDate);
+      const preDas = [...dasList].reverse().find((o) => new Date(o.observedAt) <= taperDate);
+      const postDas = dasList.find((o) => {
+        const d = daysBetween(taperDate, new Date(o.observedAt));
+        return d > 0 && d <= windowDays;
+      });
+      if (preDas && postDas) {
+        const rise = Math.round((postDas.valueNum! - preDas.valueNum!) * 100) / 100;
+        const postDays = daysBetween(taperDate, new Date(postDas.observedAt));
+        if (rise >= minRise && postDas.valueNum! >= flareGte) {
+          flags.push(
+            makeFlag(
+              r7,
+              'Possible flare after taper',
+              interpolate(r7.prompt_template, {
+                drug: taperedMed.drugName,
+                pre_das28: preDas.valueNum!,
+                post_das28: postDas.valueNum!,
+                days: postDays,
+              }),
+              [taperedMed.id, preDas.id, postDas.id],
+              {
+                drug: taperedMed.drugName,
+                preDas28: preDas.valueNum!,
+                postDas28: postDas.valueNum!,
+                das28Rise: rise,
+                daysPostTaper: postDays,
+              },
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  // R8: Data gap (missing disease-activity follow-up)
+  const r8 = byId.get('R8');
+  if (r8) {
+    const maxGap = r8.windows?.max_gap_days ?? 210;
+    const latestActivity = latestDas ?? latestCdai;
+    if (!latestActivity) {
+      flags.push(
+        makeFlag(
+          r8,
+          'Missing follow-up data',
+          'Missing follow-up data: no structured disease-activity score recorded.',
+          [],
+          { daysSinceLastScore: -1, maxGapDays: maxGap },
+        ),
+      );
+    } else {
+      const gap = daysBetween(new Date(latestActivity.observedAt), referenceDate);
+      if (gap > maxGap) {
+        flags.push(
+          makeFlag(
+            r8,
+            'Missing follow-up data',
+            interpolate(r8.prompt_template, { days: gap }),
+            [latestActivity.id],
+            { daysSinceLastScore: gap, maxGapDays: maxGap, lastObservedAt: latestActivity.observedAt },
+          ),
+        );
+      }
+    }
+  }
+
+  return flags;
+}
