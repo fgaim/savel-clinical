@@ -1,0 +1,156 @@
+# Savel Clinical — production stack (Dokploy, clinical.savel.ai).
+# Research prototype — synthetic data only — not for clinical use.
+
+name: savel-clinical
+
+services:
+
+  portal:
+    build:
+      context: .
+      dockerfile: portal/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - AUTH_TRUST_HOST=true
+      - CLINICAL_APP_URL=${CLINICAL_APP_URL:-https://clinical.savel.ai}
+      - AUTH_URL=${AUTH_URL:-https://clinical.savel.ai}
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
+      - CLINICAL_LLM_API_URL=http://lmguard:4000/v1
+      - CLINICAL_PY_URL=http://clinical-py:8000
+      - CLINICAL_PDF_URL=http://weasyprint:8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - clinical-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  worker:
+    build:
+      context: .
+      dockerfile: portal/Dockerfile.worker
+    restart: unless-stopped
+    stop_grace_period: 3m
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379
+      - CLINICAL_LLM_API_URL=http://lmguard:4000/v1
+      - CLINICAL_PY_URL=http://clinical-py:8000
+      - CLINICAL_PDF_URL=http://weasyprint:8000
+    depends_on:
+      portal:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      lmguard:
+        condition: service_started
+    networks:
+      - clinical-network
+
+  clinical-py:
+    build:
+      context: ./clinical-py
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    networks:
+      - clinical-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  weasyprint:
+    build:
+      context: ./weasyprint
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    networks:
+      - clinical-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  lmguard:
+    build:
+      context: ./lmguard
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${LMGUARD_DB:-clinical_lmguard}
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - OLLAMA_API_BASE=${OLLAMA_API_BASE:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - clinical-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4000/health/liveliness"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  postgres:
+    image: postgres:18.3-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - clinical-network
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "--no-auth-warning", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - clinical-network
+
+volumes:
+  pgdata:
+  redisdata:
+
+networks:
+  clinical-network:
+    driver: bridge

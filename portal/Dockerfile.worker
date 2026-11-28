@@ -1,0 +1,37 @@
+# Savel Clinical worker - same manifest as portal. Build context: repo root.
+FROM oven/bun:1.4.2-alpine AS base
+
+FROM base AS deps
+RUN apk add --no-cache libc6-compat
+WORKDIR /app
+COPY portal/package.json portal/bun.lock* ./
+RUN --mount=type=cache,id=clinical-bun,target=/root/.bun/install/cache,sharing=locked bun install --ignore-scripts
+
+FROM base AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY portal/prisma ./prisma
+COPY portal/prisma.config.ts ./prisma.config.ts
+RUN bunx prisma generate
+
+FROM base AS prod-deps
+WORKDIR /app
+COPY portal/package.json portal/bun.lock* ./
+RUN --mount=type=cache,id=clinical-bun,target=/root/.bun/install/cache,sharing=locked bun install --ignore-scripts --production
+
+FROM base AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+RUN apk add --no-cache curl && addgroup --system --gid 1001 clinical && adduser --system --uid 1001 -G clinical clinical
+COPY --from=prod-deps --chown=clinical:clinical /app/node_modules ./node_modules
+COPY --from=builder --chown=clinical:clinical /app/generated ./generated
+COPY --chown=clinical:clinical portal/package.json portal/tsconfig.json portal/prisma.config.ts ./
+COPY --chown=clinical:clinical portal/prisma ./prisma
+COPY --chown=clinical:clinical portal/lib ./lib
+COPY --chown=clinical:clinical portal/clinical ./clinical
+COPY --chown=clinical:clinical portal/workers ./workers
+COPY --chown=clinical:clinical config ./config
+USER clinical
+HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=3 \
+    CMD [ "sh", "-c", "test -f /tmp/worker-heartbeat && [ $(( $(date +%s) - $(cut -c1-10 /tmp/worker-heartbeat) )) -lt 90 ]" ]
+CMD ["bun", "run", "workers/index.ts"]

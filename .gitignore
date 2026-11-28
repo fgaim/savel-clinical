@@ -1,0 +1,29 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Data & runtime
+.data/
+logs/
+*.log
+
+# Node / Next
+node_modules/
+.next/
+out/
+portal/generated/
+portal/next-env.d.ts
+*.tsbuildinfo
+coverage/
+
+# Python
+__pycache__/
+.venv/
+.ruff_cache/
+.pytest_cache/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,123 @@
+# =============================================================================
+# LMGuard (erena.fyi) - LiteLLM proxy
+# All LLM traffic goes through here: usage tracking, budget cap, response cache.
+# Adapted from savel-core/lmguard. Model ceilings are stated explicitly (see the
+# note in savel-core about T949: unstated caps silently truncate long output).
+# =============================================================================
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+  store_model_in_db: false
+  store_prompts_in_spend_logs: false
+
+model_list:
+  # Triage: cheap, high volume, batched. Reasoning is mandatory on this model;
+  # callers pass reasoning_effort "low" to keep latency and spend down.
+  - model_name: glm-5.3-flash
+    litellm_params:
+      model: openrouter/z-ai/glm-5.3-flash
+      api_base: https://openrouter.ai/api/v1
+      drop_params: True
+    model_info:
+      input_cost_per_token: 0.000000075
+      output_cost_per_token: 0.00000025
+      max_input_tokens: 1048576
+      max_output_tokens: 131072
+
+  # GPT Luna (T938, moved to GPT-6 Luna in T950). First entry to state its own
+  # ceilings, for the reason now documented once at the top of this section (T949).
+  - model_name: gpt-6-luna-pro
+    litellm_params:
+      model: openrouter/openai/gpt-6-luna-pro
+      api_base: https://openrouter.ai/api/v1
+      drop_params: True
+    model_info:
+      input_cost_per_token: 0.0000001
+      output_cost_per_token: 0.0000005
+      max_input_tokens: 1050000
+      max_output_tokens: 128000
+
+  # Stronger writers, chosen per task in Admin → Configuration → Models (e.g. the Brief model).
+  # Prices and ceilings from OpenRouter's model list, 17 Nov 2026.
+  - model_name: claude-haiku-5.5
+    litellm_params:
+      model: openrouter/anthropic/claude-haiku-5.5
+      api_base: https://openrouter.ai/api/v1
+      drop_params: True
+    model_info:
+      input_cost_per_token: 0.0000001
+      output_cost_per_token: 0.0000005
+      max_input_tokens: 1000000
+      max_output_tokens: 128000
+
+  - model_name: claude-sonnet-5.5
+    litellm_params:
+      model: openrouter/anthropic/claude-sonnet-5.5
+      api_base: https://openrouter.ai/api/v1
+      drop_params: True
+    model_info:
+      input_cost_per_token: 0.000002
+      output_cost_per_token: 0.00001
+      max_input_tokens: 1000000
+      max_output_tokens: 128000
+
+  - model_name: gpt-6.1-terra
+    litellm_params:
+      model: openrouter/openai/gpt-6.1-terra
+      api_base: https://openrouter.ai/api/v1
+      drop_params: True
+    model_info:
+      input_cost_per_token: 0.000001
+      output_cost_per_token: 0.000005
+      max_input_tokens: 1050000
+      max_output_tokens: 128000
+
+  # Writer: daily/weekly briefs, rebuttal drafts.
+  - model_name: glm-5.2
+    litellm_params:
+      model: openrouter/z-ai/glm-5.2
+      api_base: https://openrouter.ai/api/v1
+      drop_params: True
+    model_info:
+      input_cost_per_token: 0.00000091
+      output_cost_per_token: 0.0000029
+      max_input_tokens: 1048576
+      max_output_tokens: 262144
+
+  # Fallbacks
+  - model_name: deepseek-v4-flash
+    litellm_params:
+      model: openrouter/deepseek/deepseek-v4-flash
+      api_base: https://openrouter.ai/api/v1
+      drop_params: True
+    model_info:
+      input_cost_per_token: 0.00000014
+      output_cost_per_token: 0.00000028
+      max_input_tokens: 1024000
+      max_output_tokens: 384000
+
+  - model_name: deepseek-v4-pro
+    litellm_params:
+      model: openrouter/deepseek/deepseek-v4-pro
+      api_base: https://openrouter.ai/api/v1
+      drop_params: True
+    model_info:
+      input_cost_per_token: 0.000000435
+      output_cost_per_token: 0.00000087
+      max_input_tokens: 1024000
+      max_output_tokens: 384000
+
+litellm_settings:
+  # Hard spending cap for the whole proxy (USD). Requests are refused once the
+  # budget for the current window is spent. Adjust when the monthly cap is set.
+  max_budget: 100
+  budget_duration: 30d
+  cache: true
+  cache_params:
+    type: "redis"
+    host: os.environ/REDIS_HOST
+    port: 6379
+    password: os.environ/REDIS_PASSWORD
+    ttl: 86400
+    supported_call_types: ["acompletion", "completion"]

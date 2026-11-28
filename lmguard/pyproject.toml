@@ -1,0 +1,15 @@
+[project]
+name = "lmguard"
+version = "0.1.0"
+description = "LMGuard - LLM Proxy via LiteLLM"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "litellm[proxy]==1.104.0",
+    "prisma>=0.15.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ipykernel"
+]
