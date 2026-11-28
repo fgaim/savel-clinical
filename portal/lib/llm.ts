@@ -23,12 +23,19 @@ export class LLMUnavailable extends LLMError {}
 
 type Message = { role: 'system' | 'user' | 'assistant'; content: string };
 
+/**
+ * Governance metadata recorded with every call (spec §4.8): which prompt and version produced
+ * it, and what it was about, by reference only (never the clinical text itself).
+ */
+export type CallMeta = { promptKey?: string; promptVersion?: string; subjectRef?: string };
+
 const FALLBACK_STATUS = new Set([429, 500, 502, 503, 504]);
 
 /** Tries each model in turn (task model, primary, secondary; set in Admin → Configuration). */
-async function chat(chain: string[], messages: Message[], opts: { maxTokens?: number; json?: boolean; reasoning?: 'low' | 'medium' | 'high'; agent: string; fresh?: boolean }) {
-  // erena's monthly budget (Admin → Configuration → Budget): spent means wait, like an outage.
-  if (!(await withinBudget())) throw new LLMUnavailable('erena monthly AI budget reached');
+async function chat(chain: string[], messages: Message[], opts: { maxTokens?: number; json?: boolean; reasoning?: 'low' | 'medium' | 'high'; agent: string; fresh?: boolean; meta?: CallMeta }) {
+  if (!config.llm.enabled()) throw new LLMUnavailable('LLM calls are switched off');
+  // The monthly budget (Admin → Configuration → Budget): spent means wait, like an outage.
+  if (!(await withinBudget())) throw new LLMUnavailable('monthly AI budget reached');
   let lastErr = '';
   let rejected = false; // a model refused the request itself (not an outage)
   for (const m of chain) {
@@ -43,7 +50,7 @@ async function chat(chain: string[], messages: Message[], opts: { maxTokens?: nu
           messages,
           max_tokens: opts.maxTokens ?? 8000,
           temperature: 0.2,
-          user: `erena:${opts.agent}`,
+          user: `clinical:${opts.agent}`,
           // OpenRouter's reasoning control; LiteLLM forwards extra_body verbatim (reasoning_effort is dropped).
           ...(opts.reasoning ? { extra_body: { reasoning: { effort: opts.reasoning } } } : {}),
           ...(opts.json ? { response_format: { type: 'json_object' } } : {}),
@@ -84,7 +91,7 @@ async function chat(chain: string[], messages: Message[], opts: { maxTokens?: nu
     log.info({ model: m, agent: opts.agent, ms, cost, usage: data.usage }, 'LLM call');
     // Metering must never break the call it records.
     prisma.llmUsage
-      .create({ data: { agent: opts.agent, model: m, inputTokens: data.usage?.prompt_tokens ?? 0, outputTokens: data.usage?.completion_tokens ?? 0, costUsd: cost, ms } })
+      .create({ data: { agent: opts.agent, model: m, inputTokens: data.usage?.prompt_tokens ?? 0, outputTokens: data.usage?.completion_tokens ?? 0, costUsd: cost, ms, ...opts.meta } })
       .catch(() => {});
     return { content, model: m };
   }
@@ -92,20 +99,20 @@ async function chat(chain: string[], messages: Message[], opts: { maxTokens?: nu
 }
 
 /** Long-form Markdown generation. */
-export async function writeText(system: string, user: string, agent: string, task: Task = 'writer', maxTokens = 16000, opts: { fresh?: boolean } = {}) {
+export async function writeText(system: string, user: string, agent: string, task: Task = 'summary', maxTokens = 16000, opts: { fresh?: boolean; meta?: CallMeta } = {}) {
   // Bounded reasoning: unbounded, the model can spend the whole output budget thinking and
   // return nothing (finish_reason "length").
-  const { content, model: used } = await chat(await modelChain(task), [{ role: 'system', content: system }, { role: 'user', content: user }], { maxTokens, agent, reasoning: 'medium', fresh: opts.fresh });
+  const { content, model: used } = await chat(await modelChain(task), [{ role: 'system', content: system }, { role: 'user', content: user }], { maxTokens, agent, reasoning: 'medium', fresh: opts.fresh, meta: opts.meta });
   return { text: content.trim(), model: used };
 }
 
 /** JSON output validated against a zod schema, with one corrective retry. */
-export async function parseJson<T extends z.ZodType>(system: string, user: string, schema: T, agent: string, task: Task = 'triage', maxTokens = 12000): Promise<{ data: z.infer<T>; model: string }> {
+export async function parseJson<T extends z.ZodType>(system: string, user: string, schema: T, agent: string, task: Task = 'extraction', maxTokens = 12000, meta?: CallMeta): Promise<{ data: z.infer<T>; model: string }> {
   const chain = await modelChain(task);
   const instruction = `\n\nRespond with only a JSON object matching this JSON Schema, no prose and no code fences:\n${JSON.stringify(z.toJSONSchema(schema))}`;
   const messages: Message[] = [{ role: 'system', content: system }, { role: 'user', content: user + instruction }];
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { content, model: used } = await chat(chain, messages, { maxTokens, json: true, reasoning: 'low', agent });
+    const { content, model: used } = await chat(chain, messages, { maxTokens, json: true, reasoning: 'low', agent, meta });
     const text = content.trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
     try {
       const parsed = schema.safeParse(JSON.parse(text));
@@ -131,13 +138,14 @@ export type ChatTurn =
 export type ToolSpec = { type: 'function'; function: { name: string; description: string; parameters: object } };
 
 /**
- * One streamed model turn for Warsay: the words as they arrive (onDelta), or the tools the model
+ * One streamed model turn for the assistant (erena's Warsay): the words as they arrive (onDelta), or the tools the model
  * wants to call. Tries each model in the chat chain until one answers; once words have reached the
  * reader a failure is not retried on another model (it would repeat them). Metered like every
  * other call: tokens from the stream's usage, priced from LMGuard's model list.
  */
-export async function streamChat(messages: ChatTurn[], tools: ToolSpec[], opts: { agent: string; onDelta: (text: string) => void; signal?: AbortSignal; maxTokens?: number }): Promise<{ content: string; toolCalls: ToolCall[]; model: string }> {
-  if (!(await withinBudget())) throw new LLMUnavailable('erena monthly AI budget reached');
+export async function streamChat(messages: ChatTurn[], tools: ToolSpec[], opts: { agent: string; onDelta: (text: string) => void; signal?: AbortSignal; maxTokens?: number; meta?: CallMeta }): Promise<{ content: string; toolCalls: ToolCall[]; model: string }> {
+  if (!config.llm.enabled()) throw new LLMUnavailable('LLM calls are switched off');
+  if (!(await withinBudget())) throw new LLMUnavailable('monthly AI budget reached');
   let lastErr = '';
   for (const m of await modelChain('chat')) {
     const started = Date.now();
@@ -147,7 +155,7 @@ export async function streamChat(messages: ChatTurn[], tools: ToolSpec[], opts: 
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.llm.apiKey()}` },
         body: JSON.stringify({
-          model: m, messages, max_tokens: opts.maxTokens ?? 8000, temperature: 0.3, user: `erena:${opts.agent}`,
+          model: m, messages, max_tokens: opts.maxTokens ?? 8000, temperature: 0.3, user: `clinical:${opts.agent}`,
           stream: true, stream_options: { include_usage: true },
           ...(tools.length ? { tools } : {}),
           extra_body: { reasoning: { effort: 'low' } },
@@ -172,7 +180,7 @@ export async function streamChat(messages: ChatTurn[], tools: ToolSpec[], opts: 
     const price = await modelPrice(m);
     const cost = price && parsed.usage ? parsed.usage.prompt_tokens * price.input + parsed.usage.completion_tokens * price.output : 0;
     prisma.llmUsage
-      .create({ data: { agent: opts.agent, model: m, inputTokens: parsed.usage?.prompt_tokens ?? 0, outputTokens: parsed.usage?.completion_tokens ?? 0, costUsd: cost, ms: Date.now() - started } })
+      .create({ data: { agent: opts.agent, model: m, inputTokens: parsed.usage?.prompt_tokens ?? 0, outputTokens: parsed.usage?.completion_tokens ?? 0, costUsd: cost, ms: Date.now() - started, ...opts.meta } })
       .catch(() => {});
     return { content: parsed.content, toolCalls: parsed.toolCalls, model: m };
   }

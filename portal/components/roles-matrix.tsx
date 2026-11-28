@@ -7,7 +7,7 @@ import type { Role } from '@/generated/prisma/client';
 export function RolesMatrix() {
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {ROLES.map((r) => (
           <div key={r.role} className="rounded-lg border border-border p-3">
             <div className="text-sm font-semibold">{r.label}</div>
@@ -48,7 +48,7 @@ export function RolesMatrix() {
 }
 
 /** For members: what their own role can do, and who can grant more. The full matrix is for admins. */
-export function YourRole({ role, editors, admins }: { role: Role; editors: string[]; admins: string[] }) {
+export function YourRole({ role, leads, admins }: { role: Role; leads: string[]; admins: string[] }) {
   const r = ROLES.find((x) => x.role === role)!;
   const can = ROLE_MATRIX.flatMap((g) => g.rows.filter((row) => roleHas(role, row.min)).map((row) => ({ ...row, area: g.area })));
   const next = ROLES[ROLES.findIndex((x) => x.role === role) + 1];
@@ -71,9 +71,9 @@ export function YourRole({ role, editors, admins }: { role: Role; editors: strin
         <div className="rounded-lg border border-border p-4 text-sm">
           <h2 className="font-semibold">Need something your role does not allow?</h2>
           <p className="mt-1 text-muted-foreground">
-            {role === 'ANALYST' ? 'Approving drafts, reviewing items and fact-check verdicts are for editors' : 'Configuration, sources and people are for admins'}
-            {(role === 'ANALYST' ? editors : admins).length ? <>: ask {(role === 'ANALYST' ? editors : admins).join(', ')}.</> : '.'}
-            {' '}Only an admin can change a role{admins.length && role === 'ANALYST' ? ` (${admins.join(', ')})` : ''}.
+            {role === 'CLINICIAN' || role === 'NURSE' ? 'Approving rule versions for clinical use is for clinical leads' : 'Configuration, data and people are for admins'}
+            {(role === 'CLINICIAN' || role === 'NURSE' ? leads : admins).length ? <>: ask {(role === 'CLINICIAN' || role === 'NURSE' ? leads : admins).join(', ')}.</> : '.'}
+            {' '}Only an admin can change a role{admins.length && role !== 'ADMIN' ? ` (${admins.join(', ')})` : ''}.
           </p>
         </div>
       )}

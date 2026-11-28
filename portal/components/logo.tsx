@@ -1,39 +1,28 @@
-import { MARK_PATHS } from '@/lib/brand';
+import { useId } from 'react';
+import { BRAND, MARK_PATH } from '@/lib/brand';
 
-/**
- * The erena mark: a lowercase "e" in the four colors of the Eritrean flag (blue above, green
- * below, the gold wreath as the crossbar, the red triangle as the tail). The shapes live in
- * lib/brand.ts; the canonical file is docs/brand/erena-mark.svg and the favicon app/icon.svg.
- */
-function MarkPaths() {
-  return <>{MARK_PATHS.map((p) => <path key={p.color} d={p.d} fill={`var(--flag-${p.color})`} />)}</>;
-}
-
+/** The Savel Clinical mark (lib/brand.ts): Savel's connected nodes in the clinical gradient. */
 export function Logo({ size = 28, className = '' }: { size?: number; className?: string }) {
+  const id = useId();
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden className={className}>
-      <MarkPaths />
+    <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden className={className}>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={BRAND.from} />
+          <stop offset="1" stopColor={BRAND.to} />
+        </linearGradient>
+      </defs>
+      <path fill={`url(#${id})`} d={MARK_PATH} />
     </svg>
   );
 }
 
-/**
- * "erena.fyi" as text. With `mark`, the logo stands in for the first "e" ("<mark>rena.fyi").
- * The mark is sized in em so it scales with the font: its ring (40 of 48 units) matches the
- * x-height of Plus Jakarta Sans, and it is lowered so the ring's foot sits on the baseline.
- */
-export function Wordmark({ className = '', mark = false }: { className?: string; mark?: boolean }) {
+/** "Savel Clinical" as text: Savel in the foreground colour, Clinical in the brand gradient. */
+export function Wordmark({ className = '' }: { className?: string }) {
   return (
     <span className={`font-bold tracking-tight ${className}`}>
-      {mark ? (
-        <>
-          <span className="sr-only">e</span>
-          <svg viewBox="0 0 48 48" aria-hidden className="inline-block h-[0.74em] w-[0.74em] align-[-0.052em] mr-[-0.02em]">
-            <MarkPaths />
-          </svg>
-        </>
-      ) : 'e'}
-      rena<span className="text-[var(--flag-green)]">.</span>fyi
+      Savel{' '}
+      <span className="bg-gradient-to-r from-teal-500 to-sky-500 bg-clip-text text-transparent">Clinical</span>
     </span>
   );
 }

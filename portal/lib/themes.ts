@@ -25,7 +25,7 @@ export const THEMES: ThemeDefinition[] = [
   { value: 'red', label: 'Red', family: 'light', icon: Flower2 },
 ];
 
-export const DEFAULT_THEME = 'blue';
+export const DEFAULT_THEME = 'light';
 export const THEME_VALUES = THEMES.map((t) => t.value);
 // 'purple' was retired for 'blue'; browsers that stored it get the replacement.
 export const THEME_CLASS_MAP: Record<string, string> = { ...Object.fromEntries(THEME_VALUES.map((v) => [v, `theme-${v}`])), purple: 'theme-blue' };

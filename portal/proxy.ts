@@ -4,8 +4,8 @@ import { authConfig } from '@/lib/auth.config';
 
 const { auth } = NextAuth(authConfig);
 
-// /api/capture and /api/mcp authenticate with a personal API token inside the handler.
-const PUBLIC = [/^\/$/, /^\/subscribe\//, /^\/api\/subscribe\//, /^\/p(\/|$)/, /^\/login/, /^\/set-password/, /^\/api\/auth\//, /^\/api\/health$/, /^\/robots\.txt$/, /^\/api\/capture$/, /^\/api\/mcp$/, /^\/_next\//, /^\/favicon/, /^\/icon/, /^\/sw\.js$/, /^\/manifest\.webmanifest$/];
+// Public: the landing page, sign-in and set-password, health, and static assets. Everything else needs a session.
+const PUBLIC = [/^\/$/, /^\/login/, /^\/set-password/, /^\/api\/auth\//, /^\/api\/health$/, /^\/robots\.txt$/, /^\/_next\//, /^\/favicon/, /^\/icon/, /^\/manifest\.webmanifest$/];
 
 /**
  * Strict per-request CSP (savel-core pattern): a fresh nonce, `strict-dynamic`, no inline
@@ -21,7 +21,7 @@ function csp(nonce: string): string {
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "connect-src 'self'",
-    "frame-src https://www.youtube-nocookie.com", // the video of a YouTube post (E208)
+    "frame-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -38,7 +38,7 @@ function withSecurity(req: NextRequest, res?: NextResponse): NextResponse {
   const out = res ?? NextResponse.next({ request: { headers } });
   out.headers.set('Content-Security-Policy', policy);
   out.headers.set('X-Frame-Options', 'DENY');
-  if (!/^\/p(\/|$)/.test(req.nextUrl.pathname)) out.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  out.headers.set('X-Robots-Tag', 'noindex, nofollow');
   out.headers.set('X-Content-Type-Options', 'nosniff');
   out.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   out.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');

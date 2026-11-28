@@ -7,21 +7,21 @@ import type { Prisma } from '@/generated/prisma/client';
 import { requireAuth } from '@/lib/require-auth';
 import { prisma } from '@/lib/prisma';
 import { audit } from '@/lib/audit';
-import { chatEnabled } from '@/lib/warsay/conversations';
+import { chatEnabled } from '@/lib/assistant/conversations';
 
-const About = z.object({ kind: z.enum(['item', 'narrative', 'actor', 'brief']), id: z.string().min(1).max(80), label: z.string().max(200) });
+const About = z.object({ kind: z.enum(['patient', 'flag']), id: z.string().min(1).max(80), label: z.string().max(200) });
 
 /**
- * A new chat, optionally about the page it was opened from ("Ask Warsay"), and optionally with its
+ * A new chat, optionally about the page it was opened from ("Ask the assistant"), and optionally with its
  * first question, which the chat page asks as it opens.
  */
 export async function startChat(formData: FormData) {
   const user = await requireAuth();
-  if (!(await chatEnabled())) redirect('/dashboard');
+  if (!(await chatEnabled())) redirect('/today');
   const about = formData.get('aboutKind') ? About.safeParse({ kind: formData.get('aboutKind'), id: formData.get('aboutId'), label: String(formData.get('aboutLabel') ?? '').slice(0, 200) }) : null;
   const ask = String(formData.get('ask') ?? '').trim().slice(0, 20_000);
   const c = await prisma.chatConversation.create({
-    data: { userId: user.id, ...(about?.success ? { about: about.data as Prisma.InputJsonValue, title: about.data.label.length > 90 ? `${about.data.label.slice(0, 90).replace(/\s+\S*$/, '')}…` : about.data.label } : {}) },
+    data: { userId: user.id, ...(about?.success ? { about: about.data as Prisma.InputJsonValue, patientId: about.data.kind === 'patient' ? about.data.id : null, title: about.data.label.length > 90 ? `${about.data.label.slice(0, 90).replace(/\s+\S*$/, '')}…` : about.data.label } : {}) },
     select: { id: true },
   });
   redirect(`/chat/${c.id}${ask ? `?ask=${encodeURIComponent(ask)}` : ''}`);
@@ -42,7 +42,7 @@ export async function renameChat(id: string, title: string) {
   revalidatePath('/chat', 'layout');
 }
 
-/** Share read-only with every member (a link), or stop sharing. */
+/** Share read-only with the care team (a link), or stop sharing. */
 export async function setChatShared(id: string, shared: boolean) {
   const { user, c } = await own(id);
   await prisma.chatConversation.update({ where: { id: c.id }, data: { sharedAt: shared ? (c.sharedAt ?? new Date()) : null } });

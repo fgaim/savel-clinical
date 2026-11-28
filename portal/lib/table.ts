@@ -15,7 +15,7 @@ export function tableParams(sp: { page?: string; size?: string; sort?: string; d
 /** A table's remembered columns and widths (set by the table in a cookie); `hidden` applies until someone changes the columns. */
 export async function tableView(id: string, hidden: string[] = []): Promise<TableView> {
   try {
-    const raw = (await cookies()).get(`erena_table_${id}`)?.value;
+    const raw = (await cookies()).get(`clinical_table_${id}`)?.value;
     if (!raw) return { hidden, sizes: {} };
     const v = JSON.parse(decodeURIComponent(raw));
     return { hidden: Array.isArray(v?.hidden) ? v.hidden.filter((x: unknown) => typeof x === 'string') : [], sizes: v?.sizes && typeof v.sizes === 'object' ? v.sizes : {} };

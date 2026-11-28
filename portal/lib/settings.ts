@@ -12,7 +12,7 @@ type Kind = 'string' | 'boolean' | 'model' | 'model-optional' | 'cron' | 'number
 
 export type SettingDef = {
   key: string;
-  group: 'Models' | 'Budget' | 'Briefs' | 'Publishing' | 'Evidence' | 'Email' | 'Schedules' | 'Pipeline' | 'Features';
+  group: 'Models' | 'Budget' | 'Clinical' | 'Email' | 'Schedules' | 'Pipeline' | 'Features';
   label: string;
   help: string;
   kind: Kind;
@@ -26,41 +26,40 @@ export type SettingDef = {
 };
 
 export const SETTINGS: SettingDef[] = [
-  { key: 'llm.primary', group: 'Models', label: 'Primary model', help: 'Used for every task unless a task has its own model below.', kind: 'model', env: 'ERENA_LLM_MODEL_PRIMARY', default: 'glm-5.3-flash' },
-  { key: 'llm.secondary', group: 'Models', label: 'Secondary model', help: 'Fallback when the primary is rate-limited or down.', kind: 'model', env: 'ERENA_LLM_MODEL_FALLBACK', default: 'deepseek-v4-flash' },
-  { key: 'llm.model.triage', group: 'Models', label: 'Triage model', help: 'Labels every collected item (high volume). Blank uses the primary.', kind: 'model-optional', env: 'ERENA_LLM_MODEL_TRIAGE', default: '' },
-  { key: 'llm.model.writer', group: 'Models', label: 'Writing model', help: 'Drafts: rebuttals, replies, articles, letters and platform reports. Blank uses the primary.', kind: 'model-optional', env: 'ERENA_LLM_MODEL_WRITER', default: '' },
-  { key: 'llm.model.brief', group: 'Models', label: 'Brief model', help: 'Daily and weekly briefs: the analysis of what happened and what to do. Worth a stronger model: one call a day. Blank uses the writing model.', kind: 'model-optional', default: '' },
-  { key: 'llm.model.factcheck', group: 'Models', label: 'Fact-check model', help: 'Weighs the evidence on a claim and proposes a verdict. Blank uses the citation-verifier model.', kind: 'model-optional', default: '' },
-  { key: 'llm.model.verifier', group: 'Models', label: 'Citation-verifier model', help: 'Checks each factual sentence of a draft against its sources. Blank uses the primary.', kind: 'model-optional', default: '' },
-  { key: 'llm.model.chat', group: 'Models', label: 'Warsay model', help: 'Warsay, the assistant: it searches erena with tools and writes as it goes, so choose a model that handles tool calls well. Blank uses the writing model.', kind: 'model-optional', default: '' },
-  { key: 'llm.model.analysis', group: 'Models', label: 'Analysis model', help: 'Actor and narrative scans: duplicates, misattributions and noise. Blank uses the triage model.', kind: 'model-optional', default: '' },
-  { key: 'llm.enabled', group: 'Pipeline', label: 'AI triage and drafting', help: 'Turn off to pause all LLM calls (collection continues).', kind: 'boolean', env: 'ERENA_LLM_ENABLED', default: true },
-  { key: 'drafts.auto', group: 'Pipeline', label: 'Agents draft the response', help: 'When an item is routed to Rebut (shown false or misleading), Flag or Amplify, an agent writes the fitting draft for the team to check. At most 40 a day.', kind: 'boolean', default: true },
-  { key: 'factcheck.auto', group: 'Pipeline', label: 'Agents check unverified claims', help: 'Rebut items whose claim is not yet shown false are checked by an agent against the knowledge base and current web sources, within the daily budget (Budget); posts past it are checked by the hourly sweep.', kind: 'boolean', default: true },
-  { key: 'factcheck.autoApply', group: 'Pipeline', label: 'Apply strong verdicts on their own', help: 'When the agent\'s evidence is strong, its verdict takes effect at once and the post moves to its queue, marked AI-checked; editors can confirm or overturn it. Off: every verdict waits for an editor.', kind: 'boolean', default: true },
-  { key: 'public.siteEnabled', group: 'Publishing', label: 'Public site', help: 'Optional, off by default: erena is not an outlet, members post approved drafts on other platforms. On serves the public pages (/p: fact-checks, about, community sign-up) and shows Fact-checks in the sidebar; off, those pages return “not found” and nothing links to them.', kind: 'boolean', env: 'ERENA_PUBLIC_SITE', default: false },
-  { key: 'community.enabled', group: 'Publishing', label: 'Community directory', help: 'Optional, off by default: the opt-in directory of Eritrean professionals (sign-up on the public site, directory in the workspace, moderation in Admin). Off hides all of it; entries are kept, and members can always remove themselves.', kind: 'boolean', env: 'ERENA_COMMUNITY', default: false },
-  { key: 'publish.twoPersonRule', group: 'Publishing', label: 'Two-person rule', help: 'On the public site, whoever approved a draft cannot also publish it there.', kind: 'boolean', env: 'ERENA_TWO_PERSON_RULE', default: true },
-  { key: 'evidence.wayback', group: 'Evidence', label: 'Archive evidence to the Wayback Machine', help: 'Submits Rebut and Flag URLs to the public Internet Archive. Local snapshots are kept either way.', kind: 'boolean', env: 'ERENA_WAYBACK_ENABLED', default: true },
-  { key: 'email.from', group: 'Email', label: 'Sender address', help: 'Must be on a domain verified in Resend. The display name is always erena.fyi.', kind: 'string', env: 'ERENA_EMAIL_FROM', default: 'noreply@erena.fyi' },
-  { key: 'email.briefs', group: 'Briefs', label: 'Email the daily brief', help: 'Sends the daily brief to members who turned it on in Settings and to subscribers who chose it. Off, it is still written and shown in erena.', kind: 'boolean', default: true },
-  { key: 'email.dailyDelayMin', group: 'Briefs', label: 'Time to correct the daily brief before it is emailed', help: 'Editors can edit it in this window. 0 emails it as soon as it is written.', kind: 'number', min: 0, max: 360, unit: 'minutes', default: '60' },
-  { key: 'budget.monthlyUsd', group: 'Budget', label: 'Monthly AI budget', help: 'When erena has spent this much on AI in a calendar month, AI work (triage, drafts, fact-checks, briefs) pauses until the next month or until the budget is raised. Collection goes on. Blank: no erena limit; LMGuard\'s ceiling still applies.', kind: 'number', min: 1, max: 10000, optional: true, unit: 'USD', default: '' },
-  { key: 'factcheck.dailyBudget', group: 'Budget', label: 'Agent fact-checks a day', help: 'At most this many checks in any 24 hours: each is one web search (Tavily, falling back to SearXNG) and one model call. Posts past the budget wait for the hourly sweep, not for a person.', kind: 'number', min: 10, max: 1000, unit: 'checks', default: '60' },
-  { key: 'chat.dailyMessages', group: 'Budget', label: 'Warsay messages a day', help: 'How many messages each member can send Warsay a day. Admins are not limited.', kind: 'number', min: 1, max: 1000, unit: 'per member', default: '60' },
+  // Models: every call goes through LMGuard; each clinical task can have its own model.
+  { key: 'llm.primary', group: 'Models', label: 'Primary model', help: 'Used for every task unless a task has its own model below.', kind: 'model', env: 'CLINICAL_LLM_MODEL_PRIMARY', default: 'glm-5.3-flash' },
+  { key: 'llm.secondary', group: 'Models', label: 'Secondary model', help: 'Fallback when the primary is rate-limited or down.', kind: 'model', env: 'CLINICAL_LLM_MODEL_FALLBACK', default: 'deepseek-v4-flash' },
+  { key: 'llm.model.extraction', group: 'Models', label: 'Note extraction model', help: 'Reads clinical notes into structured facts with source spans (high volume: one call per note). Blank uses the primary.', kind: 'model-optional', default: '' },
+  { key: 'llm.model.summary', group: 'Models', label: 'Pre-visit summary model', help: 'Writes the one-page pre-visit brief from timeline data and active flags. Blank uses the writing model.', kind: 'model-optional', env: 'CLINICAL_LLM_MODEL_WRITER', default: '' },
+  { key: 'llm.model.explanation', group: 'Models', label: 'Flag explanation model', help: 'Explains a flag in plain language from its record and citation. Blank uses the summary model.', kind: 'model-optional', default: '' },
+  { key: 'llm.model.verifier', group: 'Models', label: 'Claim-verifier model', help: 'Checks every sentence of a summary or explanation against its sources and drops unsupported claims. Blank uses the primary.', kind: 'model-optional', default: '' },
+  { key: 'llm.model.chat', group: 'Models', label: 'Assistant model', help: 'The clinical assistant: it searches the patient record and the knowledge base with tools, so choose a model that handles tool calls well. Blank uses the summary model.', kind: 'model-optional', default: '' },
+  { key: 'llm.model.brief', group: 'Models', label: 'Clinic brief model', help: 'The weekly clinic brief. One call a week: worth a stronger model. Blank uses the summary model.', kind: 'model-optional', default: '' },
+  // Pipeline
+  { key: 'llm.enabled', group: 'Pipeline', label: 'AI extraction, summaries and assistant', help: 'Turn off to pause all LLM calls. Rules, flags and the risk model never use an LLM and keep running.', kind: 'boolean', env: 'CLINICAL_LLM_ENABLED', default: true },
+  { key: 'llm.cacheOnly', group: 'Pipeline', label: 'Demo mode: serve cached AI outputs', help: 'Summaries, explanations and extractions are served from the cached outputs computed at seed time, so a demo is identical every run and costs nothing. Off: generate live through LMGuard.', kind: 'boolean', env: 'CLINICAL_LLM_CACHE_ONLY', default: false },
+  { key: 'extraction.useLlm', group: 'Pipeline', label: 'Extract facts with the LLM', help: 'Off: the deterministic baseline extractor only (regex). On: the LLM extractor runs and the baseline is kept for comparison in Evaluation.', kind: 'boolean', default: true },
+  { key: 'summary.verify', group: 'Pipeline', label: 'Verify every summary claim', help: 'Each sentence of a pre-visit summary must map to a timeline source; unsupported sentences are dropped and listed. Recommended on.', kind: 'boolean', default: true },
+  // Budget
+  { key: 'budget.monthlyUsd', group: 'Budget', label: 'Monthly AI budget', help: 'When this much has been spent on AI in a calendar month, AI work pauses until the next month or until the budget is raised. Rules keep running. Blank: no limit here; LMGuard\'s ceiling still applies.', kind: 'number', min: 1, max: 10000, optional: true, unit: 'USD', default: '' },
+  { key: 'chat.dailyMessages', group: 'Budget', label: 'Assistant messages a day', help: 'How many messages each person can send the assistant a day. Admins are not limited.', kind: 'number', min: 1, max: 1000, unit: 'per person', default: '80' },
   { key: 'budget.alertPercent', group: 'Budget', label: 'Warn the admins at', help: 'Admins get a notification once a month when spend passes this share of the monthly budget.', kind: 'number', min: 10, max: 100, unit: '% of the budget', default: '80' },
-  // Features (E149): what appears in the sidebar. Hiding is not disabling: pages still open
-  // from links, and collection, triage and analysis keep running.
-  { key: 'features.claims', group: 'Features', label: 'Claims', help: 'The claim registry (the same claim across posts, with its verdict).', kind: 'boolean', default: false },
-  { key: 'features.narratives', group: 'Features', label: 'Narratives', help: 'The narrative radar: stories week by week, where they started and how fast they move.', kind: 'boolean', default: true },
-  { key: 'features.network', group: 'Features', label: 'Networks', help: 'Coordination clusters and account flags.', kind: 'boolean', default: false },
-  { key: 'features.entities', group: 'Features', label: 'Actors', help: 'The registry of people, organizations, outlets and accounts behind posts.', kind: 'boolean', default: true },
-  { key: 'features.watch', group: 'Features', label: 'Watch', help: 'Watch topics that raise matching posts and must be covered in the brief.', kind: 'boolean', default: false },
-  { key: 'features.chat', group: 'Features', label: 'Warsay', help: 'The assistant that answers from erena\'s posts, narratives, actors, briefs and knowledge base, and drafts with you. Off hides it and stops its AI use.', kind: 'boolean', default: true },
-  { key: 'features.knowledge', group: 'Features', label: 'Knowledge base', help: 'The evidence library drafts and fact-checks cite.', kind: 'boolean', default: true },
-  { key: 'schedule.dailyBrief', group: 'Schedules', label: 'Daily brief (UTC cron)', help: 'For example “0 3 * * *” for 03:00 UTC (06:00 Asmara) every day.', kind: 'cron', env: 'ERENA_DAILY_BRIEF_CRON', default: '0 3 * * *' },
-  { key: 'schedule.weeklyBrief', group: 'Schedules', label: 'Weekly digest (UTC cron)', help: 'For example “0 9 * * 5” for Fridays at 09:00 UTC.', kind: 'cron', env: 'ERENA_WEEKLY_BRIEF_CRON', default: '0 9 * * 5' },
+  // Features
+  { key: 'features.assistant', group: 'Features', label: 'Assistant', help: 'The clinical assistant: answers from the patient record and the knowledge base, with passage citations. Off hides it and stops its AI use.', kind: 'boolean', default: true },
+  { key: 'features.cohort', group: 'Features', label: 'Cohort insights', help: 'Population view: treat-to-target attainment, tapering-review opportunities, safety-lab compliance.', kind: 'boolean', default: true },
+  { key: 'features.risk', group: 'Features', label: 'Experimental risk model', help: 'Shows the experimental post-taper flare risk (trained on synthetic data, not clinically valid) on patient pages.', kind: 'boolean', default: true },
+  { key: 'features.patientPortal', group: 'Features', label: 'Patient portal', help: 'Patients sign in to see their own timeline in plain language and answer questionnaires. Patients never see flags or risk scores.', kind: 'boolean', default: true },
+  { key: 'features.briefs', group: 'Features', label: 'Clinic briefs', help: 'The weekly clinic brief: what changed across the cohort.', kind: 'boolean', default: true },
+  // Clinical
+  { key: 'clinical.flagRedNotify', group: 'Clinical', label: 'Notify on new red flags', help: 'The primary clinician gets an in-app notification when a red flag opens for one of their patients.', kind: 'boolean', default: true },
+  { key: 'clinical.snoozeDays', group: 'Clinical', label: 'Default snooze', help: 'How long a snoozed flag stays out of the worklist before it returns, unless its data changes first.', kind: 'number', min: 1, max: 180, unit: 'days', default: '30' },
+  { key: 'clinical.proReviewDays', group: 'Clinical', label: 'Patient-reported data follow-up', help: 'Questionnaires not reviewed within this many days appear on Today.', kind: 'number', min: 1, max: 60, unit: 'days', default: '7' },
+  // Email
+  { key: 'email.from', group: 'Email', label: 'Sender address', help: 'Must be on a domain verified in Resend.', kind: 'string', env: 'CLINICAL_EMAIL_FROM', default: 'Savel Clinical <noreply@clinical.savel.ai>' },
+  { key: 'email.briefs', group: 'Email', label: 'Email the weekly clinic brief', help: 'Sends the brief to staff who turned it on in Settings. Off, it is still written and shown in the app.', kind: 'boolean', default: true },
+  // Schedules
+  { key: 'schedule.weeklyBrief', group: 'Schedules', label: 'Weekly clinic brief (UTC cron)', help: 'For example “0 6 * * 1” for Mondays at 06:00 UTC (07:00 Stockholm in winter).', kind: 'cron', env: 'CLINICAL_WEEKLY_BRIEF_CRON', default: '0 6 * * 1' },
+  { key: 'schedule.rules', group: 'Schedules', label: 'Rules re-evaluation (UTC cron)', help: 'Re-runs the active rule set over every patient so time-based flags (overdue labs, data gaps) open on time.', kind: 'cron', env: 'CLINICAL_RULES_CRON', default: '0 2 * * *' },
 ];
 
 const BY_KEY = new Map(SETTINGS.map((s) => [s.key, s]));
@@ -132,13 +131,12 @@ export async function resetSetting(key: string) {
   cache = null;
 }
 
-export type ModelTask = 'triage' | 'writer' | 'verifier' | 'brief' | 'factcheck' | 'analysis' | 'chat';
+export type ModelTask = 'extraction' | 'summary' | 'explanation' | 'verifier' | 'chat' | 'brief';
 
 /**
- * The newer tasks split off an older one (briefs from writing, fact-checks from verifying, scans
- * from triage): blank, they use that task's model, so a model chosen before the split still applies.
+ * Tasks that read like summaries (explanations, the assistant, briefs) follow the summary model when blank.
  */
-export const PARENT_TASK: Partial<Record<ModelTask, ModelTask>> = { brief: 'writer', factcheck: 'verifier', analysis: 'triage', chat: 'writer' };
+export const PARENT_TASK: Partial<Record<ModelTask, ModelTask>> = { explanation: 'summary', chat: 'summary', brief: 'summary' };
 
 /** Models for a task: the task's own model (if set), its parent task's, then primary, then secondary. */
 export async function modelChain(task?: ModelTask): Promise<string[]> {

@@ -2,54 +2,56 @@ import type { Role } from '@/generated/prisma/client';
 
 /**
  * The roles and what each may do: the single source for the matrix in the Guide and in
- * Admin → Users. Each capability names the lowest role that has it (roles are cumulative);
- * the checks themselves are requireAuth()/hasRole() in the actions and pages, so keep the
- * two in step when either changes.
+ * Admin → Users. Staff roles are cumulative (each capability names the lowest staff role that
+ * has it); PATIENT is separate and only reaches the patient portal. The checks themselves are
+ * requireAuth()/hasRole() in the actions and pages, so keep the two in step when either changes.
  */
 export const ROLES: { role: Role; label: string; summary: string }[] = [
-  { role: 'ANALYST', label: 'Analyst', summary: 'Monitors, captures, prepares responses and posts approved ones.' },
-  { role: 'EDITOR', label: 'Editor', summary: 'Decides what goes out: reviews items and approves drafts.' },
-  { role: 'ADMIN', label: 'Admin', summary: 'Runs the platform: configuration, sources and people.' },
+  { role: 'PATIENT', label: 'Patient', summary: 'Sees their own record in plain language, answers questionnaires and keeps a symptom diary. Never sees flags or risk scores.' },
+  { role: 'NURSE', label: 'Specialist nurse', summary: 'Works the worklist: safety-lab monitoring, patient-reported data follow-up, flag review.' },
+  { role: 'CLINICIAN', label: 'Rheumatologist', summary: 'Everything clinical: patients, flags, pre-visit briefs, the assistant and cohort insights. Drafts rule changes.' },
+  { role: 'CLINICAL_LEAD', label: 'Clinical lead', summary: 'Approves rule versions for clinical use (two-person rule: never their own).' },
+  { role: 'ADMIN', label: 'Admin', summary: 'Runs the platform: people, models, prompts, schedules, data, spend and the audit log.' },
 ];
+
+export const STAFF_ROLES = ['NURSE', 'CLINICIAN', 'CLINICAL_LEAD', 'ADMIN'] as const satisfies readonly Role[];
 
 export const roleLabel = (r: Role) => ROLES.find((x) => x.role === r)?.label ?? r;
 
 export const ROLE_MATRIX: { area: string; rows: { can: string; min: Role; note?: string }[] }[] = [
-  { area: 'Monitor', rows: [
-    { can: 'Read the feed, queues, claims, narratives, networks, actors and briefs', min: 'ANALYST' },
-    { can: 'Capture posts by link or with the browser extension', min: 'ANALYST' },
-    { can: 'Follow watch topics', min: 'ANALYST' },
-    { can: 'Pick items for the brief (must / consider)', min: 'ANALYST' },
+  { area: 'Patients', rows: [
+    { can: 'See their own timeline, answer questionnaires and keep a diary', min: 'PATIENT', note: 'Patients only see their own record' },
+    { can: 'Read the patient list, timelines, notes and extracted facts', min: 'NURSE' },
+    { can: 'Generate and export pre-visit briefs', min: 'NURSE' },
+    { can: 'Ask the assistant about a patient or the evidence', min: 'NURSE' },
+    { can: 'Mark patient-reported data as reviewed', min: 'NURSE' },
   ] },
-  { area: 'Respond', rows: [
-    { can: 'Generate drafts, edit and discard them', min: 'ANALYST' },
-    { can: 'Check where items belong: right queue, move to another, or ignore; re-run triage', min: 'EDITOR' },
-    { can: 'Copy approved drafts, post them on other platforms and mark them posted', min: 'ANALYST' },
-    { can: 'Approve drafts', min: 'EDITOR' },
-    { can: 'Read and listen to articles; download them as PDF', min: 'ANALYST' },
-    { can: 'Edit and approve articles, add their figures, check their links, export them as Markdown or HTML', min: 'EDITOR', note: 'Two-person rule: not an article you edited last' },
-    { can: 'Publish articles on the optional public site, publish updates, log corrections and retract', min: 'EDITOR', note: 'Only when the public site is on. Two-person rule: not an article you approved' },
-    { can: 'Connect their own AI assistant to erena (MCP) to research and submit articles', min: 'EDITOR', note: 'Submitted articles arrive as drafts for review' },
-    { can: 'Publish fact-checks on the optional public site and issue corrections', min: 'EDITOR', note: 'Only when the public site is on. Two-person rule: not a draft you approved yourself' },
+  { area: 'Flags', rows: [
+    { can: 'Read the worklist and flag details', min: 'NURSE' },
+    { can: 'Acknowledge, snooze, comment and assign flags', min: 'NURSE' },
+    { can: 'Dismiss a flag with a reason', min: 'CLINICIAN' },
+    { can: 'See the experimental risk model', min: 'CLINICIAN', note: 'Synthetic data, not clinically valid' },
+  ] },
+  { area: 'Rules', rows: [
+    { can: 'Read the active rules, thresholds and versions', min: 'NURSE' },
+    { can: 'Draft a new rule version, backtest it and submit it for approval', min: 'CLINICIAN' },
+    { can: 'Approve or return a rule version; activate it', min: 'CLINICAL_LEAD', note: 'Two-person rule: not a version you authored' },
   ] },
   { area: 'Evidence', rows: [
-    { can: 'Search and read the knowledge base', min: 'ANALYST' },
-    { can: 'Add and re-ingest knowledge base documents', min: 'EDITOR' },
-    { can: 'Ask the agent to fact-check a claim', min: 'ANALYST' },
-    { can: 'Accept or reject the agent’s fact-checks', min: 'EDITOR' },
-    { can: 'Set claim verdicts and status', min: 'EDITOR' },
-    { can: 'Confirm, edit or dismiss actors and link their public accounts', min: 'EDITOR' },
-    { can: 'Review coordination clusters and account flags; run network analysis', min: 'EDITOR', note: 'A flag needs two different editors to become active' },
+    { can: 'Search and read the knowledge base', min: 'NURSE' },
+    { can: 'Add and re-ingest knowledge base documents', min: 'CLINICIAN' },
+    { can: 'Cohort insights and the evaluation dashboard', min: 'CLINICIAN' },
   ] },
   { area: 'Admin Area', rows: [
-    { can: 'See and set schedules; run collection, analysis or a brief on demand', min: 'ADMIN' },
-    { can: 'Configuration: models, publishing, evidence, email, schedules', min: 'ADMIN' },
-    { can: 'Sources: enable, disable and run collection', min: 'ADMIN' },
-    { can: 'Users: invite, change roles, disable, reset passwords and two-factor', min: 'ADMIN' },
-    { can: 'Community sign-ups: approve or remove', min: 'ADMIN' },
-    { can: 'Evaluation, LLM spend and the audit log', min: 'ADMIN' },
+    { can: 'Configuration: models per task, features, pipeline, budgets, schedules', min: 'ADMIN' },
+    { can: 'Prompts: view versions, edit (guardrails stay code-locked)', min: 'ADMIN' },
+    { can: 'People: invite, change roles, disable, reset passwords and two-factor', min: 'ADMIN' },
+    { can: 'Synthetic data: regenerate the cohort', min: 'ADMIN' },
+    { can: 'Jobs, schedules, LLM spend and the audit log', min: 'ADMIN' },
   ] },
 ];
 
-const RANK: Record<Role, number> = { ANALYST: 1, EDITOR: 2, ADMIN: 3 };
-export const roleHas = (role: Role, min: Role) => RANK[role] >= RANK[min];
+const RANK: Record<Role, number> = { PATIENT: 0, NURSE: 1, CLINICIAN: 2, CLINICAL_LEAD: 3, ADMIN: 4 };
+/** Staff ranks are cumulative; a patient has no staff capability and staff are never "patients". */
+export const roleHas = (role: Role, min: Role) => (min === 'PATIENT' ? role === 'PATIENT' : RANK[role] >= RANK[min]);
+export const isStaff = (role: Role) => role !== 'PATIENT';

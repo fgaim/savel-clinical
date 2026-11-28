@@ -86,7 +86,7 @@ function JobLine({ j, retry }: { j: JobRow; retry?: boolean }) {
     <li className="flex items-start gap-3 py-2.5 text-sm">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{j.queue === 'factCheck' ? 'fact-check' : j.queue === 'draftVerify' ? 'draft check' : j.queue}</span>
+          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{j.queue}</span>
           {j.href ? <Link className="truncate hover:underline" href={j.href}>{j.what}</Link> : <span className="truncate">{j.what}</span>}
         </div>
         {pct != null && (

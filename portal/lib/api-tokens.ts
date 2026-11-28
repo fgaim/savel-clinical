@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 
-const PREFIX = 'erena_';
+const PREFIX = 'sclin_';
 
 /** What a token opens: the browser extension's capture, or the MCP server for an AI assistant (E169). */
 export type TokenScope = 'capture' | 'mcp';
@@ -28,10 +28,10 @@ export const TOKEN_ERRORS: Record<TokenFailure, string> = {
   no_credentials: 'Missing key. Send it as "Authorization: Bearer <key>" (or "X-API-Key: <key>").',
   wrong_header_name: 'Found an "Authentication" header: the header is called "Authorization". Send "Authorization: Bearer <key>".',
   malformed_header: 'Malformed Authorization header. Expected "Authorization: Bearer <key>".',
-  unknown_key: 'Unknown key. It may have been deleted: create a new one in erena.',
+  unknown_key: 'Unknown key. It may have been deleted: create a new one in Savel Clinical.',
   wrong_scope: 'This key is for another use (a browser-extension key cannot open the AI-assistant connection, and the other way round).',
-  revoked: 'This key was revoked. Create a new one in erena.',
-  expired: 'This key has expired. Create a new one in erena.',
+  revoked: 'This key was revoked. Create a new one in Savel Clinical.',
+  expired: 'This key has expired. Create a new one in Savel Clinical.',
   user_inactive: 'The account that owns this key is not active.',
 };
 

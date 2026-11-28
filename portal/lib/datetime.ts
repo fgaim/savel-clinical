@@ -20,7 +20,7 @@ export const TIME_FORMATS: { value: TimeFormat; label: string; example: string }
 ];
 
 /** The browser's IANA zone, written by a small script in the root layout. */
-export const TZ_COOKIE = 'erena_tz';
+export const TZ_COOKIE = 'clinical_tz';
 
 export const DEFAULT_DATE_PREFS: DatePrefs = { timeZone: 'UTC', dateFormat: 'iso', timeFormat: '24' };
 

@@ -31,7 +31,7 @@ export default async function UserPage({ params, searchParams }: { params: Promi
   ]);
   let flash: { email: string; link: string; emailed: boolean } | null = null;
   if (sp.created) {
-    try { flash = JSON.parse((await cookies()).get('erena_flash')?.value ?? 'null'); } catch { flash = null; }
+    try { flash = JSON.parse((await cookies()).get('clinical_flash')?.value ?? 'null'); } catch { flash = null; }
   }
   const st = userState(u);
   const self = u.id === me.id;
@@ -70,7 +70,7 @@ export default async function UserPage({ params, searchParams }: { params: Promi
           </dl>
         </section>
 
-        <SectionPanel icon={UserRound} title="Name and role" text="The name teammates see, and what this member can do in erena.">
+        <SectionPanel icon={UserRound} title="Name and role" text="The name teammates see, and what this person can do in Savel Clinical.">
           <div className="grid gap-4 sm:grid-cols-2">
             <form action={setUserName} className="space-y-2">{hid}
               <label className="label" htmlFor="name">Name</label>

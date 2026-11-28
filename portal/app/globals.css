@@ -28,9 +28,9 @@
   --color-page-surface:         var(--page-surface);
   --color-brand:                var(--brand);
 
-  --font-sans: var(--font-jakarta), "Noto Sans Ethiopic", system-ui, sans-serif;
-  /* Brief pages read like the PDF; Ge'ez script falls back to the Ethiopic faces. */
-  --font-serif: "Noto Serif", Charter, Georgia, "Noto Serif Ethiopic", "Noto Sans Ethiopic", serif;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  /* Brief pages read like the PDF. */
+  --font-serif: "Noto Serif", Charter, Georgia, serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   --radius: 0.5rem;
 }
@@ -39,14 +39,17 @@
   /* Grid and flex children default to min-width: auto, so one long unbreakable line (a URL, a
    * truncated title) widens its column past the screen on phones. Let them shrink instead. */
   .grid > * { min-width: 0; }
-  /* erena's own colors, from the Eritrean flag. The same in every theme: themes restyle
-   * the interface, not the mark. */
+  /* Savel Clinical's own colours (lib/brand.ts): teal → sky. The same in every theme: themes
+   * restyle the interface, not the mark. Severity colours are fixed too, and always paired with
+   * a text label (never colour alone). */
   :root {
-    --flag-green: rgb(18 173 43);
-    --flag-blue:  rgb(65 137 221);
-    --flag-red:   rgb(234 4 55);
-    --flag-gold:  rgb(255 199 38);
-    --brand:      var(--flag-green);
+    --brand-teal: rgb(20 184 166);
+    --brand-sky:  rgb(14 165 233);
+    --brand:      var(--brand-teal);
+    --sev-red:    rgb(220 38 38);
+    --sev-amber:  rgb(217 119 6);
+    --sev-green:  rgb(5 150 105);
+    --sev-info:   rgb(37 99 235);
   }
 
   /* Blue and Red share Light's neutrals (listed so a theme preview inside a dark page gets them too). */
@@ -57,19 +60,19 @@
     --card-foreground: rgb(15 23 42);
     --popover: rgb(255 255 255);
     --popover-foreground: rgb(15 23 42);
-    --primary: rgb(21 128 61);
+    --primary: rgb(15 118 110);
     --primary-foreground: rgb(255 255 255);
     --secondary: rgb(241 245 249);
     --secondary-foreground: rgb(15 23 42);
     --muted: rgb(241 245 249);
     --muted-foreground: rgb(90 104 126);
-    --accent: rgb(29 78 216);
+    --accent: rgb(3 105 161);
     --accent-foreground: rgb(255 255 255);
     --destructive: rgb(220 38 38);
     --destructive-foreground: rgb(255 255 255);
     --border: rgb(226 232 240);
     --input: rgb(226 232 240);
-    --ring: rgb(21 128 61);
+    --ring: rgb(15 118 110);
   }
 
   /* Dark themes share the default theme's mint: bright enough for text (about 10:1), calm enough
@@ -81,11 +84,11 @@
   }
 
   .theme-dark, .theme-darker, .theme-solarized {
-    --primary: rgb(102 204 136);
+    --primary: rgb(45 212 191);
     --primary-foreground: rgb(0 24 12);
     --accent: rgb(96 165 250);
     --accent-foreground: rgb(15 23 42);
-    --ring: rgb(102 204 136);
+    --ring: rgb(45 212 191);
   }
 
   .theme-dark {
@@ -230,6 +233,14 @@
   .btn-primary { @apply border-transparent bg-primary text-primary-foreground hover:bg-primary/90; }
   .btn-danger { @apply border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/90; }
   .btn-ghost { @apply border-transparent bg-transparent hover:bg-muted; }
+  .sev-pill { @apply inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap; }
+  .sev-red { @apply bg-red-500/12 text-red-700 ring-1 ring-red-500/25 dark:text-red-300; }
+  .sev-amber { @apply bg-amber-500/12 text-amber-800 ring-1 ring-amber-500/30 dark:text-amber-300; }
+  .sev-info { @apply bg-blue-500/10 text-blue-700 ring-1 ring-blue-500/20 dark:text-blue-300; }
+  .sev-green { @apply bg-emerald-500/10 text-emerald-700 ring-1 ring-emerald-500/20 dark:text-emerald-300; }
+  .kbd { @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-border bg-muted px-1 font-medium; }
+  .chip { @apply inline-flex items-center gap-1 rounded-md border border-border bg-muted/50 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground; }
+  .source-chip { @apply inline-flex items-center rounded-md bg-primary/10 px-1.5 py-px align-baseline font-mono text-[10px] font-semibold text-primary no-underline transition-colors hover:bg-primary hover:text-primary-foreground; }
   .input {
     @apply w-full rounded-lg border border-input bg-background px-3 py-2 text-base md:text-sm text-foreground placeholder:text-muted-foreground/70;
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60;
@@ -265,8 +276,8 @@ details[open] > summary.disclosure::before { transform: rotate(45deg); }
   color: var(--muted-foreground);
 }
 
-/* Brief pages (app/(app)/briefs/[id]): serif body like the PDF, sans headings with a flag-green rule. */
+/* Brief pages (app/(app)/briefs/[id]): serif body like the PDF, sans headings with a brand rule. */
 .brief-body .prose { font-size: 0.975rem; line-height: 1.65; }
-.brief-body .prose h2 { font-family: var(--font-sans, inherit); font-size: 1.05rem; margin-top: 1.75rem; padding-bottom: 0.3rem; border-bottom: 1.5px solid var(--flag-green); }
+.brief-body .prose h2 { font-family: var(--font-sans, inherit); font-size: 1.05rem; margin-top: 1.75rem; padding-bottom: 0.3rem; border-bottom: 1.5px solid var(--brand-teal); }
 .brief-body .prose h3 { font-family: var(--font-sans, inherit); }
-.brief-body .prose li::marker { color: var(--flag-green); }
+.brief-body .prose li::marker { color: var(--brand-teal); }

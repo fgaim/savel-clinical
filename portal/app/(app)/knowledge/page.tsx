@@ -13,13 +13,14 @@ import { SearchInput } from '@/components/search-input';
 
 const PAGE_SIZE = 25;
 
-const KIND_CLS: Record<string, string> = { PRIMARY: 'bg-emerald-500/15', RECORD: 'bg-sky-500/15', SECONDARY: 'bg-zinc-500/15', REFERENCE: 'bg-amber-500/15', VERDICT: 'bg-violet-500/15' };
+const KIND_CLS: Record<string, string> = { GUIDELINE: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300', PRODUCT_INFO: 'bg-sky-500/15 text-sky-800 dark:text-sky-300', LITERATURE: 'bg-violet-500/15 text-violet-800 dark:text-violet-300', REFERENCE: 'bg-zinc-500/15', UPLOAD: 'bg-amber-500/15 text-amber-800 dark:text-amber-300' };
+const KIND_LABEL: Record<string, string> = { GUIDELINE: 'guideline', PRODUCT_INFO: 'product info', LITERATURE: 'literature', REFERENCE: 'reference', UPLOAD: 'upload' };
 
 export default async function Knowledge({ searchParams }: { searchParams: Promise<{ q?: string; error?: string; msg?: string; page?: string; size?: string; kind?: string; sort?: string; dir?: string }> }) {
-  const [sp, user] = await Promise.all([searchParams, requireAuth()]);
+  const [sp, user] = await Promise.all([searchParams, requireAuth('NURSE')]);
   const t = tableParams(sp, ['title', 'kind', 'tier', 'passages', 'status']);
   const q = sp.q?.trim();
-  const KINDS = ['PRIMARY', 'RECORD', 'SECONDARY', 'REFERENCE', 'VERDICT'] as const;
+  const KINDS = ['GUIDELINE', 'PRODUCT_INFO', 'LITERATURE', 'REFERENCE', 'UPLOAD'] as const;
   const kind = KINDS.find((k) => k === sp.kind);
   // The search finds passages (below) and filters the document list by title or citation.
   const docWhere: Prisma.KbDocumentWhereInput = { ...(kind ? { kind } : {}), ...(q ? { OR: [{ title: { contains: q, mode: 'insensitive' } }, { citation: { contains: q, mode: 'insensitive' } }] } : {}) };
@@ -31,10 +32,10 @@ export default async function Knowledge({ searchParams }: { searchParams: Promis
   ]);
   return (
     <>
-      <PageHeader title="Knowledge base" subtitle="The evidence drafts and verdicts cite: treaties, UN resolutions, arbitration decisions, the curated record and references." />
+      <PageHeader title="Knowledge base" subtitle="The public evidence the assistant, flag explanations and rules cite: EULAR 2022 recommendations, EMA product information and curated PubMed abstracts. Every passage keeps its source and licence." />
       <AutoForm className="mb-4 flex gap-2" action="/knowledge">
         {kind && <input type="hidden" name="kind" value={kind} />}
-        <SearchInput className="input" type="search" name="q" value={sp.q} placeholder="Search the evidence, e.g. “Assab belongs to Ethiopia”" />
+        <SearchInput className="input" type="search" name="q" value={sp.q} placeholder="Search the evidence, e.g. “tapering adalimumab in sustained remission”" />
       </AutoForm>
       {sp.q && (
         <section className="mb-8 space-y-2">
@@ -42,7 +43,7 @@ export default async function Knowledge({ searchParams }: { searchParams: Promis
           {results.map((r) => (
             <div key={r.chunkId} className="panel p-3 text-sm">
               <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
-                <Badge cls={KIND_CLS[r.kind]}>{r.kind.toLowerCase()}</Badge>
+                <Badge cls={KIND_CLS[r.kind]}>{KIND_LABEL[r.kind] ?? r.kind.toLowerCase()}</Badge>{r.section && <span className="muted">{r.section}</span>}
                 <Link className="font-medium hover:underline" href={`/knowledge/${r.documentId}`}>{r.title}</Link>
                 {r.page && <span className="muted">p. {r.page}</span>}
                 {passageUrl(r) && <a className="muted underline" href={passageUrl(r)!} target="_blank" rel="noopener noreferrer">source ↗</a>}
@@ -55,25 +56,27 @@ export default async function Knowledge({ searchParams }: { searchParams: Promis
       )}
 
       <div className="mb-3 flex flex-wrap gap-1">
-        {[['', 'All'], ...KINDS.map((k) => [k, k.toLowerCase()])].map(([k, label]) => (
+        {[['', 'All'], ...KINDS.map((k) => [k, KIND_LABEL[k]!])].map(([k, label]) => (
           <Link key={k} href={urlWith('/knowledge', { q, kind: k || undefined })} className={`rounded-lg px-3 py-1.5 text-sm capitalize ${(kind ?? '') === k ? 'bg-primary/10 font-medium text-primary' : 'text-muted-foreground hover:bg-muted'}`}>{label}</Link>
         ))}
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="lg:col-span-2">
           <KnowledgeTable total={total} page={t.page} pageSize={t.size} sort={t.sort} view={view}
-            rows={docs.map((d) => ({ id: d.id, title: d.title, citation: d.citation, kind: d.kind.toLowerCase(), kindCls: KIND_CLS[d.kind], tier: d.reliabilityTier, passages: d._count.chunks, status: d.status.toLowerCase(), error: d.error }))} />
+            rows={docs.map((d) => ({ id: d.id, title: d.title, citation: d.citation, kind: KIND_LABEL[d.kind] ?? d.kind, kindCls: KIND_CLS[d.kind] ?? '', tier: d.reliabilityTier, passages: d._count.chunks, status: d.status.toLowerCase(), error: d.error }))} />
         </section>
-        {hasRole(user.role, 'EDITOR') && (
+        {hasRole(user.role, 'CLINICIAN') && (
           <form action={addKnowledge} className="panel space-y-2 p-4">
-            <h2 className="font-semibold">Add evidence</h2>
+            <h2 className="font-semibold">Add a document</h2>
+            <p className="text-xs text-muted-foreground">A public guideline, product information or paper (URL or PDF upload). For example, the full EULAR 2022 recommendations PDF. Record its licence.</p>
             {sp.error && <p className="text-xs text-red-600">{sp.error === 'pdf' ? `PDF: ${sp.msg}` : sp.error === 'content' ? 'Give a URL, a PDF or text.' : 'Title (3+ chars), kind and tier are required.'}</p>}
             <input className="input" name="title" required placeholder="Title" />
             <input className="input" name="citation" placeholder="Formal citation (optional)" />
             <div className="flex gap-2">
-              <select className="input" name="kind" defaultValue="SECONDARY">{['PRIMARY', 'RECORD', 'SECONDARY', 'REFERENCE'].map((k) => <option key={k} value={k}>{k.toLowerCase()}</option>)}</select>
+              <select className="input" name="kind" defaultValue="UPLOAD">{KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select>
               <select className="input" name="tier" defaultValue="2"><option value="1">tier 1</option><option value="2">tier 2</option><option value="3">tier 3</option></select>
             </div>
+            <input className="input" name="license" placeholder="Licence, e.g. CC BY-NC 4.0" />
             <input className="input" name="rationale" placeholder="Why this tier (optional)" />
             <input className="input" name="url" type="url" placeholder="URL (web page or PDF)" />
             <input className="input" name="file" type="file" accept="application/pdf" />

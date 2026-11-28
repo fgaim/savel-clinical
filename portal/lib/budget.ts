@@ -16,7 +16,7 @@ const CHECK_MS = 60_000;
 
 export const monthStart = (now = new Date()) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 
-/** What erena has spent on AI this calendar month (UTC), in USD. */
+/** What Savel Clinical has spent on AI this calendar month (UTC), in USD. */
 export async function monthSpend(now = new Date()): Promise<number> {
   const r = await prisma.llmUsage.aggregate({ where: { at: { gte: monthStart(now) } }, _sum: { costUsd: true } });
   return r._sum.costUsd ?? 0;
@@ -53,7 +53,7 @@ export async function withinBudget(): Promise<boolean> {
 async function warnOnce(s: BudgetState) {
   const month = monthStart().toISOString().slice(0, 7);
   const usd = (n: number) => `$${n.toFixed(2)}`;
-  const once = async (what: string) => (await redis().set(`erena:budget:${what}:${month}`, '1', 'EX', 40 * 86_400, 'NX')) === 'OK';
+  const once = async (what: string) => (await redis().set(`clinical:budget:${what}:${month}`, '1', 'EX', 40 * 86_400, 'NX')) === 'OK';
   const admins = async () => (await prisma.user.findMany({ where: { status: 'ACTIVE', role: 'ADMIN' }, select: { id: true } })).map((a) => a.id);
   if (s.reached && (await once('reached'))) {
     await notify(await admins(), { type: 'SYSTEM', title: 'The monthly AI budget is spent: AI work is paused', body: `${usd(s.spend)} of ${usd(s.budget!)} this month. Triage, drafts, fact-checks and briefs wait until next month, or until the budget is raised.`, href: '/admin/config/budget' });

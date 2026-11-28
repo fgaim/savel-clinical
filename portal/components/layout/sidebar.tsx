@@ -4,83 +4,80 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useRef, useEffect, Fragment } from 'react';
 import {
-  LayoutDashboard, MessageSquareWarning, Flag, Megaphone, FilePenLine, Rss, Quote, TrendingUp, Share2, Users,
-  BookOpen, ClipboardPlus, Eye, Newspaper, BadgeCheck, HeartHandshake, Shield, PanelLeftClose, PanelLeftOpen, X, Menu,
-  Settings, LogOut, ChevronUp, Triangle, UserRound, LifeBuoy, SlidersHorizontal, Database, Gauge, ScrollText, FileText, FlaskConical, ArrowLeft, Globe,
-  Bell, Bookmark, MessageSquareText, MessagesSquare, CalendarClock, History, Mail, Activity, type LucideIcon,
+  LayoutDashboard, Users, BookOpen, Shield, PanelLeftClose, PanelLeftOpen, X, Menu, Settings, LogOut, ChevronUp, Triangle, UserRound,
+  LifeBuoy, SlidersHorizontal, Database, Gauge, ScrollText, FlaskConical, ArrowLeft, Bell, MessageSquareText, MessagesSquare, CalendarClock,
+  Activity, CalendarCheck2, ListTodo, Scale, ChartColumnBig, Newspaper, HeartPulse, ClipboardList, NotebookPen, CalendarDays, Search, type LucideIcon,
 } from 'lucide-react';
 import { ThemeMenu } from '@/components/theme-picker';
 import { Logo, Wordmark } from '@/components/logo';
 import { Avatar } from '@/components/avatar';
+import { CommandPalette, useCommandPalette } from '@/components/command-palette';
 
-/** `hidden`: sidebar hrefs an admin hid from members (Configuration → Features). */
-export type NavCounts = { notifications: number; rebut: number; flag: number; amplify: number; drafts: number; entities: number; community: number; publicSite: boolean; communityOn: boolean; hidden: string[] };
-export type ShellUser = { name: string | null; email: string; role: string; image: string | null };
+/** `hidden`: sidebar hrefs an admin hid (Configuration → Features). */
+export type NavCounts = { notifications: number; worklistRed: number; rulesReview: number; proPending: number; hidden: string[] };
+export type ShellUser = { name: string | null; email: string; role: string; image: string | null; title?: string | null };
+export type ShellArea = 'app' | 'admin' | 'patient';
 
-type Item = { href: string; label: string; icon: LucideIcon; badge?: number; exact?: boolean; editor?: boolean };
+type Item = { href: string; label: string; icon: LucideIcon; badge?: number; exact?: boolean; clinician?: boolean };
 type Group = { id: string; title: string; hint: string; items: Item[] };
 
-function groupsFor(area: 'app' | 'admin', c: NavCounts): { top: Item[]; groups: Group[] } {
+const HOME: Record<ShellArea, string> = { app: '/today', admin: '/admin', patient: '/me' };
+
+function groupsFor(area: ShellArea, c: NavCounts): { top: Item[]; groups: Group[] } {
   if (area === 'admin') {
     return {
       top: [
         { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true },
-        { href: '/admin/users', label: 'Users', icon: Users },
-        { href: '/admin/subscribers', label: 'Subscribers', icon: Mail },
-        ...(c.communityOn ? [{ href: '/admin/community', label: 'Community', icon: HeartHandshake, badge: c.community }] : []),
+        { href: '/admin/users', label: 'People', icon: Users },
       ],
       groups: [
         { id: 'adm-quality', title: 'Quality & cost', hint: 'How well it works', items: [
           { href: '/admin/spend', label: 'LLM spend', icon: Gauge },
-          { href: '/admin/eval', label: 'Evaluation', icon: FlaskConical },
+          { href: '/eval', label: 'Evaluation', icon: FlaskConical },
           { href: '/admin/audit', label: 'Audit log', icon: ScrollText },
         ] },
-        { id: 'adm-platform', title: 'Platform', hint: 'How erena runs', items: [
-          { href: '/admin/sources', label: 'Sources', icon: Database },
-          { href: '/admin/bootstrap', label: 'Bootstrap', icon: History },
+        { id: 'adm-platform', title: 'Platform', hint: 'How Savel Clinical runs', items: [
+          { href: '/admin/config', label: 'Configuration', icon: SlidersHorizontal },
+          { href: '/admin/prompts', label: 'Prompts', icon: MessageSquareText },
+          { href: '/admin/data', label: 'Synthetic data', icon: Database },
           { href: '/admin/jobs', label: 'Background jobs', icon: Activity },
           { href: '/admin/schedules', label: 'Schedules', icon: CalendarClock },
-          { href: '/admin/prompts', label: 'Prompts', icon: MessageSquareText },
-          { href: '/admin/config', label: 'Configuration', icon: SlidersHorizontal },
+        ] },
+      ],
+    };
+  }
+  if (area === 'patient') {
+    return {
+      top: [
+        { href: '/me', label: 'My health', icon: HeartPulse, exact: true },
+        { href: '/me/questionnaires', label: 'Questionnaires', icon: ClipboardList },
+        { href: '/me/diary', label: 'Symptom diary', icon: NotebookPen },
+        { href: '/me/visits', label: 'Visits & labs', icon: CalendarDays },
+      ],
+      groups: [
+        { id: 'p-account', title: 'Account', hint: 'Your settings', items: [
+          { href: '/settings', label: 'Settings', icon: Settings },
         ] },
       ],
     };
   }
   return {
     top: [
-      { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, exact: true },
-      { href: '/briefs', label: 'Situation Briefs', icon: Newspaper },
-      { href: '/articles', label: 'Articles', icon: FileText },
-      { href: '/feed', label: 'Live Feed', icon: Rss },
-      // { href: '/capture', label: 'Add a post', icon: ClipboardPlus },
-      { href: '/bookmarks', label: 'Bookmarks', icon: Bookmark },
-      { href: '/chat', label: 'Warsay', icon: MessagesSquare },
+      { href: '/today', label: 'Today', icon: CalendarCheck2, exact: true },
+      { href: '/worklist', label: 'Worklist', icon: ListTodo, badge: c.worklistRed },
+      { href: '/patients', label: 'Patients', icon: Users },
+      { href: '/chat', label: 'Assistant', icon: MessagesSquare },
+      { href: '/briefs', label: 'Clinic briefs', icon: Newspaper },
     ],
     groups: [
-      { id: 'respond', title: 'Respond', hint: 'What the team acts on', items: [
-        { href: '/queue/rebut', label: 'Rebut', icon: MessageSquareWarning, badge: c.rebut },
-        { href: '/queue/flag', label: 'Flag', icon: Flag, badge: c.flag },
-        { href: '/queue/amplify', label: 'Amplify', icon: Megaphone, badge: c.amplify },
-        { href: '/drafts', label: 'Drafts', icon: FilePenLine, badge: c.drafts },
+      { id: 'insight', title: 'Insights', hint: 'How the cohort is doing', items: [
+        { href: '/cohort', label: 'Cohort insights', icon: ChartColumnBig, clinician: true },
+        { href: '/eval', label: 'Evaluation', icon: FlaskConical, clinician: true },
       ] },
-      { id: 'monitor', title: 'Monitor', hint: 'What is being said', items: [
-        { href: '/claims', label: 'Claims', icon: Quote },
-        { href: '/narratives', label: 'Narratives', icon: TrendingUp },
-        { href: '/network', label: 'Networks', icon: Share2 },
-        { href: '/entities', label: 'Actors', icon: Users, badge: c.entities },
-        { href: '/watch', label: 'Watch', icon: Eye },
-        { href: '/subscribers', label: 'Subscribers', icon: Mail, editor: true },
-      ] },
-      { id: 'evidence', title: 'Evidence', hint: 'What and who we rely on', items: [
+      { id: 'logic', title: 'Clinical logic', hint: 'Rules and evidence behind every flag', items: [
+        { href: '/rules', label: 'Rules', icon: Scale, badge: c.rulesReview },
         { href: '/knowledge', label: 'Knowledge base', icon: BookOpen },
-        ...(c.communityOn ? [{ href: '/community', label: 'Community', icon: HeartHandshake }] : []),
       ] },
-      // erena is not an outlet: members post approved drafts elsewhere. The optional public site
-      // (off by default) and its fact-checks appear only when an admin turns it on.
-      ...(c.publicSite ? [{ id: 'publish', title: 'Public site', hint: 'Fact-checks published on erena.fyi', items: [
-        { href: '/publications', label: 'Fact-checks', icon: BadgeCheck },
-        { href: '/p', label: 'Public site', icon: Globe },
-      ] }] : []),
       { id: 'workspace', title: 'Workspace', hint: 'Help and your account', items: [
         { href: '/notifications', label: 'Notifications', icon: Bell, badge: c.notifications },
         { href: '/guide', label: 'Guide', icon: LifeBuoy },
@@ -145,7 +142,7 @@ function UserMenu({ user, collapsed, version, logout }: { user: ShellUser; colla
           <>
             <span className="ml-3 min-w-0 flex-1 text-left">
               <span className="block truncate text-xs font-medium">{name}</span>
-              <span className="block text-[10px] text-muted-foreground capitalize">{user.role.toLowerCase()}</span>
+              <span className="block truncate text-[10px] text-muted-foreground">{user.title || roleName(user.role)}</span>
             </span>
             <ChevronUp className="h-4 w-4 text-muted-foreground" />
           </>
@@ -155,7 +152,7 @@ function UserMenu({ user, collapsed, version, logout }: { user: ShellUser; colla
         <div className={`absolute bottom-full left-2 z-50 mb-1 ${collapsed ? 'w-64' : 'w-[calc(100%-1rem)]'} overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg`}>
           <div className="border-b border-border px-3 py-2 text-xs text-muted-foreground">
             <div className="truncate">{user.email}</div>
-            <div className="mt-0.5 text-[10px] tabular-nums opacity-80" title="Platform version">erena.fyi v{version}</div>
+            <div className="mt-0.5 text-[10px] tabular-nums opacity-80" title="Platform version">Savel Clinical v{version}</div>
           </div>
           <div className="p-1">
             <ThemeMenu />
@@ -169,8 +166,11 @@ function UserMenu({ user, collapsed, version, logout }: { user: ShellUser; colla
 }
 
 /** App shell: collapsible, grouped sidebar (state in cookies so the server renders it as left). */
+const ROLE_NAMES: Record<string, string> = { PATIENT: 'Patient', NURSE: 'Specialist nurse', CLINICIAN: 'Rheumatologist', CLINICAL_LEAD: 'Clinical lead', ADMIN: 'Admin' };
+const roleName = (r: string) => ROLE_NAMES[r] ?? r;
+
 export function AppShell({ children, user, isAdmin, area, counts, initialCollapsed, initialFolded, version, logout }: {
-  children: React.ReactNode; user: ShellUser; isAdmin: boolean; area: 'app' | 'admin'; counts: NavCounts;
+  children: React.ReactNode; user: ShellUser; isAdmin: boolean; area: ShellArea; counts: NavCounts;
   initialCollapsed: boolean; initialFolded: string[]; version: string; logout: () => Promise<void>;
 }) {
   const pathname = usePathname();
@@ -179,20 +179,21 @@ export function AppShell({ children, user, isAdmin, area, counts, initialCollaps
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingNav, setPendingNav] = useState<{ from: string; to: string } | null>(null);
   const optimisticPath = pendingNav && pendingNav.from === pathname ? pendingNav.to : pathname;
-  // Hidden features (Configuration → Features) leave the sidebar for everyone; editor tools
-  // show for editors and admins only.
-  const editor = user.role === 'EDITOR' || user.role === 'ADMIN';
-  const visible = (items: Item[]) => items.filter((i) => (!i.editor || editor) && !counts.hidden?.includes(i.href));
+  // Hidden features (Configuration → Features) leave the sidebar for everyone; clinician tools
+  // (cohort, evaluation) are not shown to nurses.
+  const clinician = user.role !== 'NURSE' && user.role !== 'PATIENT';
+  const visible = (items: Item[]) => items.filter((i) => (!i.clinician || clinician) && !counts.hidden?.includes(i.href));
+  const palette = useCommandPalette(area !== 'patient');
   const nav = groupsFor(area, counts);
   const top = visible(nav.top);
   const groups = nav.groups.map((g) => ({ ...g, items: visible(g.items) })).filter((g) => g.items.length);
   const isActive = (i: Item) => (i.exact ? optimisticPath === i.href : optimisticPath === i.href || optimisticPath.startsWith(`${i.href}/`));
   const isPending = (i: Item) => Boolean(pendingNav && pendingNav.from === pathname && pendingNav.to === i.href && pathname !== i.href);
-  const toggleCollapsed = () => { setCollapsed(!collapsed); setCookie('erena_sidebar_collapsed', String(!collapsed)); };
+  const toggleCollapsed = () => { setCollapsed(!collapsed); setCookie('clinical_sidebar_collapsed', String(!collapsed)); };
   const toggleGroup = (id: string) => {
     const next = folded.includes(id) ? folded.filter((g) => g !== id) : [...folded, id];
     setFolded(next);
-    setCookie('erena_sidebar_folded', next.join(','));
+    setCookie('clinical_sidebar_folded', next.join(','));
   };
   const c = collapsed && !mobileOpen; // the mobile drawer is always expanded
   const close = () => setMobileOpen(false);
@@ -207,13 +208,11 @@ export function AppShell({ children, user, isAdmin, area, counts, initialCollaps
       <aside className={`fixed top-0 bottom-0 left-0 z-50 flex flex-col border-r border-border bg-card transition-all duration-300 ${c ? 'w-[52px]' : 'w-64'} ${mobileOpen ? 'visible translate-x-0' : 'invisible -translate-x-full md:visible md:translate-x-0'}`}>
         <div className={`flex h-16 items-center ${c ? 'justify-center px-2' : 'justify-between px-3'}`}>
           {!c && (
-            <Link href={area === 'admin' ? '/admin' : '/dashboard'} className="flex items-center gap-2 overflow-hidden pl-1">
-              {/* The mark's ring is 40 of its 48 units: at 28 px it is 23 px tall, the same as the ink of
-                  the two text lines (cap of "erena.fyi" to the foot of the subtitle), and both are centred. */}
+            <Link href={HOME[area]} className="flex items-center gap-2 overflow-hidden pl-1">
               <Logo size={28} className="shrink-0" />
               <span className="flex flex-col">
                 <Wordmark className="text-base leading-4" />
-                <span className={`mt-0.5 text-[10px] leading-3 font-medium ${area === 'admin' ? 'text-accent' : 'text-muted-foreground'}`}>{area === 'admin' ? 'Admin Area' : `v${version}`}</span>
+                <span className={`mt-0.5 text-[10px] leading-3 font-medium ${area === 'admin' ? 'text-accent' : 'text-muted-foreground'}`}>{area === 'admin' ? 'Admin Area' : area === 'patient' ? 'Patient portal' : `v${version}`}</span>
               </span>
             </Link>
           )}
@@ -222,6 +221,14 @@ export function AppShell({ children, user, isAdmin, area, counts, initialCollaps
           </button>
           <button onClick={close} className="rounded-md p-2 text-muted-foreground hover:bg-muted md:hidden" aria-label="Close menu"><X className="h-5 w-5" /></button>
         </div>
+        {area !== 'patient' && (
+          <div className="px-2 pb-1">
+            <button onClick={palette.open} title={c ? 'Search (⌘K)' : undefined} className={`flex w-full items-center rounded-lg border border-border bg-background text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground ${c ? 'justify-center p-1.5' : 'gap-2 px-2.5 py-1.5'}`}>
+              <Search className="h-4 w-4 shrink-0" />
+              {!c && <><span className="flex-1 text-left">Search</span><kbd className="rounded border border-border bg-muted px-1.5 text-[10px] font-medium">⌘K</kbd></>}
+            </button>
+          </div>
+        )}
         <nav className="flex-1 space-y-0.5 overflow-x-hidden overflow-y-auto px-2 py-2">
           {top.map((i) => <NavLink key={i.href} item={i} collapsed={c} active={isActive(i)} pending={isPending(i)} onNavigate={() => navigateTo(i.href)} />)}
           {groups.map((g) => {
@@ -243,7 +250,7 @@ export function AppShell({ children, user, isAdmin, area, counts, initialCollaps
           })}
           <div className="mx-1 my-3 border-t border-border" />
           {area === 'admin'
-            ? <NavLink item={{ href: '/dashboard', label: 'Back to Portal', icon: ArrowLeft }} collapsed={c} active={false} onNavigate={() => navigateTo('/dashboard')} />
+            ? <NavLink item={{ href: '/today', label: 'Back to clinic', icon: ArrowLeft }} collapsed={c} active={false} onNavigate={() => navigateTo('/today')} />
             : isAdmin && <NavLink item={{ href: '/admin', label: 'Admin Area', icon: Shield }} collapsed={c} active={false} onNavigate={() => navigateTo('/admin')} />}
         </nav>
         <div><UserMenu user={user} collapsed={c} version={version} logout={logout} /></div>
@@ -260,6 +267,7 @@ export function AppShell({ children, user, isAdmin, area, counts, initialCollaps
         </div>
         <main className="max-w-[96rem] px-4 py-6 md:px-8">{children}</main>
       </div>
+      {area !== 'patient' && <CommandPalette open={palette.isOpen} onOpenChange={palette.setOpen} />}
     </div>
   );
 }

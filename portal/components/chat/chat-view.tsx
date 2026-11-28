@@ -1,28 +1,26 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, Copy, Loader2, Pencil, RefreshCw, Send, Square, X } from 'lucide-react';
 import { Markdown } from '@/components/markdown';
-import { ListenButton } from '@/components/listen-button';
 import { copyText } from '@/components/copy-button';
-import { WarsayMark } from '@/components/chat/warsay-mark';
+import { AssistantMark } from '@/components/chat/assistant-mark';
 
 /**
- * A Warsay conversation (E191), laid out as Savel's chat: the messages scroll between a fixed header
- * and a fixed composer. While Warsay works, the tools it uses show beneath its mark; once the answer
- * is in they fold away (its mark shows them again). Actions on a message are icons, shown on hover.
+ * An assistant conversation (erena Warsay E191, laid out as Savel's chat): the messages scroll
+ * between a fixed header and a fixed composer. While the assistant works, the tools it uses show
+ * beneath its mark; once the answer is in they fold away (its mark shows them again).
  */
 export type Step = { tool: string; label: string; detail?: string; summary?: string };
 export type Proposal = { id: string; kind: string; postId: string; label: string; done?: { at: string; result: string } };
 export type Msg = { id: string; parentId: string | null; role: 'USER' | 'ASSISTANT'; content: string; steps?: Step[] | null; proposals?: Proposal[] | null; model?: string | null; createdAt: string };
 
 const STARTERS_GENERIC = [
-  'What needs answering today?',
-  'Which narratives are gaining ground this week, and who is pushing them?',
-  'Summarise the latest brief in five points.',
-  'Find false claims about Assab from the past week and how we have answered them.',
+  'Which of my patients have red flags, and why?',
+  'What does EULAR 2022 say about tapering biologics in sustained remission?',
+  'Which safety labs does the EMA product information require for tocilizumab?',
+  'How many patients on JAK inhibitors are over 65 or have cardiovascular disease?',
 ];
 
 /** While a reply streams, its refs are not links yet: show the words only. */
@@ -54,7 +52,7 @@ export function ChatView({ conversationId, initial, readOnly, starters, ask, tit
   const pinned = useRef(true);
   const asked = useRef(false);
 
-  // A chat started with its first question ("Ask Warsay" or the start page) asks it once on arrival.
+  // A chat started with its first question ("Ask the assistant" or the start page) asks it once on arrival.
   useEffect(() => {
     if (!ask || asked.current || readOnly) return;
     asked.current = true;
@@ -85,7 +83,7 @@ export function ChatView({ conversationId, initial, readOnly, starters, ask, tit
       const res = await fetch(`/api/chat/${conversationId}/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
       if (!res.ok || !res.body) {
         const e = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(e.error ?? 'Warsay could not answer.');
+        throw new Error(e.error ?? 'The assistant could not answer.');
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -130,9 +128,9 @@ export function ChatView({ conversationId, initial, readOnly, starters, ask, tit
       >
         {messages.length === 0 && !busy && (
           <div className="flex h-full flex-col items-center justify-center py-10 text-center">
-            <WarsayMark className="h-12 w-12" />
-            <h2 className="mt-3 text-lg font-semibold">Ask Warsay</h2>
-            <p className="mt-1 max-w-md text-sm text-muted-foreground">Answers from erena&apos;s posts, narratives, actors, briefs and knowledge base, with the web when needed. It drafts with you and cites its sources.</p>
+            <AssistantMark className="h-12 w-12" />
+            <h2 className="mt-3 text-lg font-semibold">Ask the clinical assistant</h2>
+            <p className="mt-1 max-w-md text-sm text-muted-foreground">Answers from the patient record and the evidence base (EULAR 2022, EMA product information, PubMed), citing the data points and passages it used. It says so when the sources do not support an answer.</p>
             {!readOnly && (
               <div className="mt-6 grid w-full max-w-2xl gap-2 sm:grid-cols-2">
                 {(starters?.length ? starters : STARTERS_GENERIC).map((s) => (
@@ -149,11 +147,10 @@ export function ChatView({ conversationId, initial, readOnly, starters, ask, tit
         )}
         {busy && (
           <div className="flex gap-3 py-2">
-            <WarsayMark className="mt-0.5 h-5 w-5 shrink-0 animate-pulse" />
+            <AssistantMark className="mt-0.5 h-5 w-5 shrink-0 animate-pulse" />
             <div className="min-w-0 flex-1">
               <Working steps={steps} writing={!!live} />
               {live && <div className="text-[15px]"><Markdown>{liveText(live)}</Markdown></div>}
-              {liveProposals.map((p) => <ProposalCard key={p.id} p={p} messageId={null} />)}
             </div>
           </div>
         )}
@@ -177,8 +174,8 @@ function Composer({ busy, onSend, onStop }: { busy: boolean; onSend: (text: stri
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
           rows={1}
           autoFocus
-          placeholder="Ask Warsay anything about Eritrea…"
-          aria-label="Message Warsay"
+          placeholder="Ask about a patient, the cohort or the evidence…"
+          aria-label="Message the assistant"
           className="max-h-48 min-h-[44px] flex-1 resize-none bg-transparent px-3 py-2.5 text-[15px] outline-none [field-sizing:content] [scrollbar-width:none]"
         />
         {busy ? (
@@ -187,12 +184,12 @@ function Composer({ busy, onSend, onStop }: { busy: boolean; onSend: (text: stri
           <button type="submit" disabled={!text.trim()} className="mr-0.5 mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-all hover:bg-primary/90 disabled:scale-90 disabled:opacity-0" aria-label="Send" title="Send"><Send className="h-4 w-4" /></button>
         )}
       </form>
-      <p className="my-3 text-center text-xs text-muted-foreground">AI can be wrong. Check what matters against the sources.</p>
+      <p className="my-3 text-center text-xs text-muted-foreground">AI can be wrong: check what matters against the cited sources. The assistant supports review; it does not make treatment decisions.</p>
     </div>
   );
 }
 
-/** What Warsay is doing right now: the current step as a headline, the earlier ones beneath it. */
+/** What the assistant is doing right now: the current step as a headline, the earlier ones beneath it. */
 function Working({ steps, writing }: { steps: (Step & { running?: boolean })[]; writing: boolean }) {
   const current = steps.at(-1);
   if (writing && !steps.length) return null;
@@ -273,44 +270,18 @@ function AnswerMessage({ m, title, canRegenerate, onRegenerate }: { m: Msg; titl
   return (
     <div className="group flex gap-3 py-2">
       {steps.length ? (
-        <button type="button" onClick={() => setShowSteps(!showSteps)} className="mt-0.5 h-5 w-5 shrink-0 rounded-full" title={showSteps ? 'Hide the steps' : `Show the ${steps.length} step${steps.length === 1 ? '' : 's'} Warsay took`} aria-expanded={showSteps} aria-label="Warsay's steps">
-          <WarsayMark className={`h-5 w-5 transition-transform duration-300 ${showSteps ? 'rotate-12' : 'opacity-80 hover:opacity-100'}`} />
+        <button type="button" onClick={() => setShowSteps(!showSteps)} className="mt-0.5 h-5 w-5 shrink-0 rounded-full" title={showSteps ? 'Hide the steps' : `Show the ${steps.length} step${steps.length === 1 ? '' : 's'} the assistant took`} aria-expanded={showSteps} aria-label="The assistant's steps">
+          <AssistantMark className={`h-5 w-5 transition-transform duration-300 ${showSteps ? 'rotate-12' : 'opacity-80 hover:opacity-100'}`} />
         </button>
-      ) : <WarsayMark className="mt-0.5 h-5 w-5 shrink-0 opacity-80" />}
+      ) : <AssistantMark className="mt-0.5 h-5 w-5 shrink-0 opacity-80" />}
       <div className="min-w-0 flex-1">
         {showSteps && <div className="mb-2"><Steps steps={steps} /></div>}
         <div className="text-[15px]"><Markdown>{m.content}</Markdown></div>
-        {(m.proposals ?? []).map((p) => <ProposalCard key={p.id} p={p} messageId={saved ? m.id : null} />)}
         <div className={`mt-1.5 flex items-center gap-0.5 ${HOVER_ROW}`}>
           <button type="button" className={ICON_BTN} onClick={copy} title={copied ? 'Copied' : 'Copy'} aria-label="Copy">{copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}</button>
-          {saved && <ListenButton audio={`/api/chat/messages/${m.id}/audio`} title="Warsay" subtitle={title} iconOnly className={ICON_BTN} />}
           {canRegenerate && saved && <button type="button" className={ICON_BTN} onClick={onRegenerate} title="Regenerate" aria-label="Regenerate"><RefreshCw className="h-3.5 w-3.5" /></button>}
         </div>
       </div>
-    </div>
-  );
-}
-
-function ProposalCard({ p, messageId }: { p: Proposal; messageId: string | null }) {
-  const [state, setState] = useState<{ busy?: boolean; done?: { result: string; href?: string }; error?: string }>(p.done ? { done: { result: p.done.result, href: `/items/${p.postId}` } } : {});
-  async function confirm() {
-    if (!messageId) return;
-    setState({ busy: true });
-    const res = await fetch(`/api/chat/messages/${messageId}/actions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ proposalId: p.id }) });
-    const body = (await res.json().catch(() => ({}))) as { result?: string; href?: string; error?: string };
-    setState(res.ok ? { done: { result: body.result ?? 'Done.', href: body.href } } : { error: body.error ?? 'It could not be done.' });
-  }
-  return (
-    <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm">
-      <span className="min-w-0 flex-1">{p.label}</span>
-      {state.done ? (
-        <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400"><Check className="h-4 w-4" />{state.done.result}{state.done.href && <Link className="underline" href={state.done.href}>Open</Link>}</span>
-      ) : (
-        <button type="button" onClick={confirm} disabled={!messageId || state.busy} className="btn btn-primary h-8" title={messageId ? 'Do it' : 'Available once the answer is finished'}>
-          {state.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}Confirm
-        </button>
-      )}
-      {state.error && <span className="w-full text-xs text-destructive">{state.error}</span>}
     </div>
   );
 }

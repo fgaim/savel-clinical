@@ -81,7 +81,7 @@ export function DataTable<T extends Record<string, unknown>>({
   const saveView = (vis: VisibilityState, sizes: ColumnSizingState, debounce = false) => {
     const write = () => {
       const v: TableView = { hidden: Object.entries(vis).filter(([, on]) => !on).map(([c]) => c), sizes };
-      document.cookie = `erena_table_${id}=${encodeURIComponent(JSON.stringify(v))}; path=/; max-age=31536000; SameSite=Lax`;
+      document.cookie = `clinical_table_${id}=${encodeURIComponent(JSON.stringify(v))}; path=/; max-age=31536000; SameSite=Lax`;
     };
     if (saveTimer.current) clearTimeout(saveTimer.current);
     if (debounce) saveTimer.current = setTimeout(write, 200);

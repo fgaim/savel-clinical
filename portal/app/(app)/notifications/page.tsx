@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Bell, AtSign, UserPlus, MessageSquare, FilePenLine, BadgeCheck, CheckCheck, SearchCheck, TriangleAlert, Repeat } from 'lucide-react';
+import { Bell, AtSign, UserPlus, MessageSquare, CheckCheck, TriangleAlert, Siren, ClipboardList, Newspaper, Scale, BadgeCheck } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/require-auth';
 import { markNotificationsRead } from '@/app/actions';
@@ -7,12 +7,12 @@ import { PageHeader, Empty, urlWith, Pagination, pageParam } from '@/components/
 import type { NotificationType } from '@/generated/prisma/client';
 import { Ago } from '@/components/when';
 
-const ICON: Record<NotificationType, typeof Bell> = { MENTION: AtSign, ASSIGNED: UserPlus, COMMENT: MessageSquare, DRAFT_READY: FilePenLine, DRAFT_APPROVED: BadgeCheck, FACT_CHECK_READY: SearchCheck, CLAIM_RESURFACED: Repeat, SYSTEM: TriangleAlert };
+const ICON: Record<NotificationType, typeof Bell> = { MENTION: AtSign, ASSIGNED: UserPlus, COMMENT: MessageSquare, FLAG_RED: Siren, PRO_SUBMITTED: ClipboardList, BRIEF_READY: Newspaper, RULESET_REVIEW: Scale, RULESET_DECIDED: BadgeCheck, SYSTEM: TriangleAlert };
 
 const PAGE_SIZE = 30;
 
 export default async function Notifications({ searchParams }: { searchParams: Promise<{ view?: string; page?: string }> }) {
-  const [sp, user] = await Promise.all([searchParams, requireAuth()]);
+  const [sp, user] = await Promise.all([searchParams, requireAuth('NURSE')]);
   const all = sp.view === 'all';
   const page = pageParam(sp.page);
   const where = { userId: user.id, ...(all ? {} : { readAt: null }) };
@@ -23,7 +23,7 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
   ]);
   return (
     <>
-      <PageHeader title="Notifications" subtitle="What you should be on top of: mentions, items you were asked to look at, drafts and fact-checks ready to check." icon={Bell}>
+      <PageHeader title="Notifications" subtitle="What you should be on top of: red flags for your patients, flags you were asked to look at, mentions, patient-reported data and rule versions waiting for approval." icon={Bell}>
         {unread > 0 && <form action={markNotificationsRead}><button className="btn"><CheckCheck className="h-4 w-4" />Mark all read</button></form>}
       </PageHeader>
       <div className="mb-4 flex gap-1">

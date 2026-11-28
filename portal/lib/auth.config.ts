@@ -1,11 +1,11 @@
 import type { NextAuthConfig } from 'next-auth';
 import { config } from '@/lib/config';
 
-// erena's own cookie names. Auth.js defaults (authjs.*) are shared by every Auth.js app on the
-// same host, so on localhost signing in to another app (Savel) overwrote erena's session.
+// Savel Clinical's own cookie names (erena convention). Auth.js defaults (authjs.*) are shared by every Auth.js app on the
+// same host, so on localhost signing in to another app (Savel, erena) would overwrite this session.
 const secure = config.appUrl().startsWith('https://');
 const cookie = (name: string, prefix: '__Secure-' | '__Host-' = '__Secure-', httpOnly = true) => ({
-  name: `${secure ? prefix : ''}erena.${name}`,
+  name: `${secure ? prefix : ''}clinical.${name}`,
   options: { httpOnly, sameSite: 'lax' as const, path: '/', secure },
 });
 

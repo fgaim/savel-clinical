@@ -1,25 +1,14 @@
 /**
- * The erena mark as data, shared by the in-app <Logo> (components/logo.tsx) and generated
- * documents (lib/report.ts). The files docs/brand/erena-mark.svg and app/icon.svg carry the same
- * paths; keep them in step.
- *
- * Painted back to front. Each piece has a tongue that runs under its neighbour, inside the ring
- * and clear of its edges, so no seam or fringe shows where two colors meet.
+ * The Savel Clinical mark: Savel's connected-nodes mark (savel-core public/icons/logo.svg) in the
+ * clinical teal → sky gradient. Shared by the in-app <Logo> (components/logo.tsx) and generated
+ * documents (PDF briefs). app/icon.svg carries the same path; keep them in step.
  */
-export const FLAG = { green: '#12AD2B', blue: '#4189DD', red: '#EA0437', gold: '#FFC726' } as const;
+export const BRAND = { from: '#14B8A6', to: '#0EA5E9', ink: '#0F172A' } as const;
 
-export const MARK_PATHS: { d: string; color: keyof typeof FLAG }[] = [
-  // Gold crossbar across the inner circle; its tongue runs under green and blue.
-  { color: 'gold', d: 'M12.686 20 H35.314 A12 12 0 0 1 35.314 28 H12.686 A12 12 0 0 1 12.686 20 Z M9 21 H39 V27 H9 Z' },
-  // Blue: from the crossbar's top on the left, over the top, down to its foot on the right.
-  { color: 'blue', d: 'M4.404 20 A20 20 0 0 1 24 4 A20 20 0 0 1 43.596 28 H35.314 A12 12 0 0 0 24 12 A12 12 0 0 0 12.686 20 Z M5.5 19 H11.5 V22 H5.5 Z' },
-  // Green: from the crossbar's top on the left down to the foot of the bowl.
-  { color: 'green', d: 'M4.404 20 A20 20 0 0 0 24 44 V43 L26.5 42.6 V37 L24 37 V36 A12 12 0 0 1 12.686 20 Z' },
-  // Red tail: from the foot of the bowl, where it meets green on a vertical line, to the opening.
-  { color: 'red', d: 'M24 44 A20 20 0 0 0 39.321 36.856 L33.193 31.713 A12 12 0 0 1 24 36 Z' },
-];
+export const MARK_PATH =
+  'M418.4 157.9c35.3-8.3 61.6-40 61.6-77.9c0-44.2-35.8-80-80-80c-43.4 0-78.7 34.5-80 77.5L136.2 151.1C121.7 136.8 101.9 128 80 128c-44.2 0-80 35.8-80 80s35.8 80 80 80c12.2 0 23.8-2.7 34.1-7.6L259.7 407.8c-2.4 7.6-3.7 15.8-3.7 24.2c0 44.2 35.8 80 80 80s80-35.8 80-80c0-27.7-14-52.1-35.4-66.4l37.8-207.7zM156.3 232.2c2.2-6.9 3.5-14.2 3.7-21.7l183.8-73.5c3.6 3.5 7.4 6.7 11.6 9.5L317.6 354.1c-5.5 1.3-10.8 3.1-15.8 5.5L156.3 232.2z';
 
-/** The mark as a standalone SVG string (hex colors), for HTML and PDF documents. */
+/** The mark as a standalone SVG string, for HTML and PDF documents. */
 export function markSvg(size: number, attrs = ''): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 48 48" ${attrs}>${MARK_PATHS.map((p) => `<path d="${p.d}" fill="${FLAG[p.color]}"/>`).join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 512 512" ${attrs}><defs><linearGradient id="scg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${BRAND.from}"/><stop offset="1" stop-color="${BRAND.to}"/></linearGradient></defs><path fill="url(#scg)" d="${MARK_PATH}"/></svg>`;
 }

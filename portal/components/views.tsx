@@ -1,10 +1,7 @@
 import Link from 'next/link';
-import { List, LayoutGrid, CalendarDays, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import { List, LayoutGrid, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import clsx from 'clsx';
-import type { Action, Item, Source } from '@/generated/prisma/client';
-import { ACTION_META, ActionBadge, FactCheckBadge, needsFactCheck, urlWith } from '@/components/ui';
-import { PlatformChip } from '@/components/item-row';
-import { Ago } from '@/components/when';
+import { urlWith } from '@/components/ui';
 
 export type ViewMode = 'list' | 'tiles' | 'calendar';
 
@@ -27,27 +24,6 @@ export function ViewSwitcher({ base, params, view }: { base: string; params: Rec
   );
 }
 
-type TileItem = Item & { source: Pick<Source, 'name'> | null };
-
-/** Compact card for the tiles grid. */
-export function ItemTile({ it }: { it: TileItem }) {
-  const action = it.finalAction ?? it.action;
-  return (
-    <li className="panel group relative flex flex-col overflow-hidden transition-colors hover:border-primary/40">
-      <span className={clsx('h-1 w-full', action && action !== 'NO_ACTION' ? ACTION_META[action].dot : 'bg-muted')} aria-hidden />
-      <div className="flex flex-1 flex-col p-3.5">
-        <div className="flex flex-wrap items-center gap-1"><PlatformChip platform={it.platform} /><ActionBadge action={action} />{needsFactCheck(it) && <FactCheckBadge />}</div>
-        <Link href={`/items/${it.id}`} className="mt-2 line-clamp-3 text-sm leading-snug font-semibold group-hover:text-primary">{it.title || it.oneLiner || it.url}</Link>
-        {it.oneLiner && <p className="mt-1.5 line-clamp-3 text-xs text-muted-foreground">{it.oneLiner}</p>}
-        <div className="mt-auto flex items-center justify-between pt-3 text-[11px] text-muted-foreground">
-          <span className="truncate">{it.source?.name ?? it.authorName ?? it.platform}</span>
-          <span className="flex shrink-0 items-center gap-2"><Ago date={it.occurredAt} /><a href={it.url} target="_blank" rel="noopener noreferrer" aria-label="Original"><ExternalLink className="h-3 w-3 hover:text-foreground" /></a></span>
-        </div>
-      </div>
-    </li>
-  );
-}
-
 export function TileGrid({ children }: { children: React.ReactNode }) {
   return <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">{children}</ul>;
 }
@@ -63,19 +39,23 @@ export function monthParam(v: string | undefined): { year: number; month: number
   return { year, month, key: `${year}-${String(month).padStart(2, '0')}`, start, end };
 }
 
-/** Prisma filter for "posted on this day" (Item.occurredAt: publication date, else collection date). */
-export function dayFilter(day: string | undefined) {
+/** A day as a [start, end) range in UTC, for Prisma date filters. */
+export function dayRange(day: string | undefined): { gte: Date; lt: Date } | undefined {
   if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
   const start = new Date(`${day}T00:00:00Z`);
-  const end = new Date(start.getTime() + 86_400_000);
-  return { occurredAt: { gte: start, lt: end } };
+  return { gte: start, lt: new Date(start.getTime() + 86_400_000) };
 }
 
-export function monthFilter(m: { start: Date; end: Date }) {
-  return { occurredAt: { gte: m.start, lt: m.end } };
-}
+/** Calendar categories: each entry may carry one, counted per day with its label. */
+export type CalendarTone = 'red' | 'amber' | 'info' | 'green';
+const TONE_META: Record<CalendarTone, { cls: string }> = {
+  red: { cls: 'bg-red-500/15 text-red-700 dark:text-red-300' },
+  amber: { cls: 'bg-amber-500/15 text-amber-800 dark:text-amber-300' },
+  info: { cls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' },
+  green: { cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' },
+};
 
-export type CalendarEntry = { date: Date; action?: Action | null; title?: string; href?: string };
+export type CalendarEntry = { date: Date; tone?: CalendarTone; label?: string; title?: string; href?: string };
 
 /**
  * Month calendar. Each day shows its count, a bar per category, and up to `preview` titles.
@@ -115,7 +95,7 @@ export function MonthCalendar({ entries, month, monthHref, dayHref, preview = 2 
           if (d === null) return <div key={`x${i}`} className="min-h-24 border-r border-b border-border bg-muted/20 last:border-r-0" />;
           const dayKey = `${month.key}-${String(d).padStart(2, '0')}`;
           const list = byDay.get(d) ?? [];
-          const counts = (['REBUT', 'FLAG', 'AMPLIFY'] as Action[]).map((a) => [a, list.filter((e) => e.action === a).length] as const).filter(([, n]) => n > 0);
+          const counts = [...new Map(list.filter((e) => e.tone && e.label).map((e) => [`${e.tone}|${e.label}`, { tone: e.tone!, label: e.label!, n: list.filter((x) => x.tone === e.tone && x.label === e.label).length }])).values()];
           const heat = list.length / max;
           const cellBody = (
             <>
@@ -125,7 +105,7 @@ export function MonthCalendar({ entries, month, monthHref, dayHref, preview = 2 
               </div>
               {counts.length > 0 && (
                 <div className="mt-1 flex flex-wrap gap-1">
-                  {counts.map(([a, n]) => <span key={a} className={clsx('rounded px-1 text-[10px] font-medium', ACTION_META[a].cls)}>{n} {ACTION_META[a].label.toLowerCase()}</span>)}
+                  {counts.map((c) => <span key={`${c.tone}${c.label}`} className={clsx('rounded px-1 text-[10px] font-medium', TONE_META[c.tone].cls)}>{c.n} {c.label}</span>)}
                 </div>
               )}
               <ul className="mt-1 hidden space-y-0.5 md:block">

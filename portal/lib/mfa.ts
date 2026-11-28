@@ -58,7 +58,7 @@ export function otpauthUri(secret: string, email: string): string {
 function key(): Buffer {
   const s = process.env.AUTH_SECRET;
   if (!s) throw new Error('AUTH_SECRET is required for MFA');
-  return createHash('sha256').update(`erena-mfa:${s}`).digest();
+  return createHash('sha256').update(`clinical-mfa:${s}`).digest();
 }
 
 export function encryptSecret(secret: string): string {

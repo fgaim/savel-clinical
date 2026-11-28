@@ -8,9 +8,9 @@ import './globals.css';
 // Same face as Savel; self-hosted by next/font, so the CSP is unaffected.
 const sans = Plus_Jakarta_Sans({ subsets: ['latin'], display: 'swap', variable: '--font-jakarta' });
 
-// Private workspace: no description, and nothing is indexed (see also app/robots.ts and proxy.ts).
 export const metadata: Metadata = {
-  title: { default: 'erena.fyi', template: '%s · erena.fyi' },
+  title: { default: 'Savel Clinical — longitudinal care intelligence', template: '%s · Savel Clinical' },
+  description: 'Clinical intelligence for the long-term care of chronic immune-mediated disease. Every flag explains itself.',
   robots: { index: false, follow: false },
 };
 

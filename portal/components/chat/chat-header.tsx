@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { Check, ChevronRight, Link2, Pencil, Share2, Trash2 } from 'lucide-react';
 import { deleteChat, renameChat, setChatShared } from '@/app/(app)/chat/actions';
 import { copyText } from '@/components/copy-button';
-import type { About } from '@/lib/warsay/agent';
+import type { About } from '@/lib/assistant/agent';
 
-const ABOUT_WORD: Record<About['kind'], string> = { item: 'a post', narrative: 'a narrative', actor: 'an actor', brief: 'a brief' };
-const ABOUT_HREF: Record<About['kind'], (id: string) => string> = { item: (id) => `/items/${id}`, narrative: (id) => `/narratives/${id}`, actor: (id) => `/entities/${id}`, brief: (id) => `/briefs/${id}` };
+const ABOUT_WORD: Record<About['kind'], string> = { patient: 'a patient', flag: 'a flag' };
+const ABOUT_HREF: Record<About['kind'], (id: string) => string> = { patient: (id) => `/patients/${id}`, flag: (id) => `/flags/${id}` };
 
 /** The chat's title (edited in place, as notebooks' and meetings' are), what it is about, and sharing. */
 export function ChatHeader({ id, title, owner, shared, sharedBy, about }: { id: string; title: string; owner: boolean; shared: boolean; sharedBy: string | null; about: About | null }) {
@@ -38,7 +38,7 @@ export function ChatHeader({ id, title, owner, shared, sharedBy, about }: { id: 
   return (
     <header className="shrink-0 pt-6 pb-3">
       <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-        <Link href="/chat" className="shrink-0 transition-colors hover:text-foreground">Warsay</Link>
+        <Link href="/chat" className="shrink-0 transition-colors hover:text-foreground">Assistant</Link>
         <ChevronRight className="h-4 w-4 shrink-0" />
         {editing ? (
           <input value={value} onChange={(e) => setValue(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { setValue(shown); setEditing(false); } }} aria-label="Chat title" autoFocus className="h-7 w-full max-w-md rounded border border-border bg-background px-2 font-medium text-foreground outline-none focus:ring-1 focus:ring-primary" />
@@ -48,7 +48,7 @@ export function ChatHeader({ id, title, owner, shared, sharedBy, about }: { id: 
         {owner && !editing && (
           <>
             <button type="button" className={icon} onClick={() => setEditing(true)} title="Rename" aria-label="Rename"><Pencil className="h-3.5 w-3.5" /></button>
-            <button type="button" className={`${icon} ${isShared ? 'text-primary' : ''}`} onClick={toggleShare} disabled={pending} title={isShared ? 'Shared with members: click to stop sharing' : 'Share with members (read only; copies the link)'} aria-label={isShared ? 'Stop sharing' : 'Share'} aria-pressed={isShared}><Share2 className="h-3.5 w-3.5" /></button>
+            <button type="button" className={`${icon} ${isShared ? 'text-primary' : ''}`} onClick={toggleShare} disabled={pending} title={isShared ? 'Shared with the care team: click to stop sharing' : 'Share with the care team (read only; copies the link)'} aria-label={isShared ? 'Stop sharing' : 'Share'} aria-pressed={isShared}><Share2 className="h-3.5 w-3.5" /></button>
             {isShared && <button type="button" className={icon} onClick={copyLink} title="Copy link" aria-label="Copy link">{copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Link2 className="h-3.5 w-3.5" />}</button>}
             <form action={deleteChat} onSubmit={(e) => { if (!confirm('Delete this chat? This cannot be undone.')) e.preventDefault(); }} className="contents">
               <input type="hidden" name="id" value={id} />

@@ -37,8 +37,8 @@ export default async function PromptPage({ params, searchParams }: { params: Pro
       {def.gated && (
         <div className="mb-4 flex flex-wrap items-start gap-2 rounded-lg bg-sky-500/10 p-3 text-sm">
           <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
-          <span className="min-w-0 flex-1">This prompt decides the labels every item gets. Saving or resetting it runs the evaluation; if a release gate fails, reset it. The labels only suggest: the code still decides where an item goes.
-            {lastEval && <> Last run <Ago date={lastEval.createdAt} />: <Link className="underline" href={`/admin/eval?run=${lastEval.id}`}>{lastEval.gatesPassed ? 'gates pass' : 'gates fail'}</Link>.</>}
+          <span className="min-w-0 flex-1">Saving or resetting a gated prompt runs the evaluation; if its checks fail, reset it. Prompts only ask: code still decides what is kept, and no prompt can compute a flag.
+            {lastEval && <> Last run <Ago date={lastEval.createdAt} />: <Link className="underline" href={`/eval?run=${lastEval.id}`}>{lastEval.passed ? 'checks pass' : 'checks fail'}</Link>.</>}
           </span>
         </div>
       )}

@@ -1,15 +1,15 @@
 import type { MetadataRoute } from 'next';
 
-/** Installable on a phone's home screen, which iOS requires before it allows push alerts (E158). */
+/** Installable on a phone's home screen (the patient portal is used mostly on phones). */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'erena.fyi',
-    short_name: 'erena',
-    description: 'Eritrea-first monitoring and response',
-    start_url: '/dashboard',
+    name: 'Savel Clinical',
+    short_name: 'Savel Clinical',
+    description: 'Longitudinal care intelligence for chronic immune-mediated disease',
+    start_url: '/login',
     display: 'standalone',
     background_color: '#ffffff',
-    theme_color: '#15803d',
+    theme_color: '#0f766e',
     icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
   };
 }

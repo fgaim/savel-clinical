@@ -1,57 +1,73 @@
 import Link from 'next/link';
 import clsx from 'clsx';
 import { ChevronLeft, ChevronRight, type LucideIcon, Search } from 'lucide-react';
-import type { Action, Harm, Stance, Veracity } from '@/generated/prisma/client';
+import type { FlagSeverity, FlagStatus } from '@/generated/prisma/client';
 import { AutoForm } from '@/components/auto-form';
 import { SearchInput } from '@/components/search-input';
 
-export const ACTION_META: Record<Action, { label: string; cls: string; dot: string; desc: string; who: string }> = {
-  REBUT: { label: 'Rebut', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300', dot: 'bg-amber-500', desc: 'False or misleading claims against Eritrea.', who: 'Answer with a sourced rebuttal.' },
-  FLAG: { label: 'Flag', cls: 'bg-red-500/15 text-red-700 dark:text-red-300', dot: 'bg-red-500', desc: 'Abuse, dehumanization or incitement.', who: 'Report it to the platform it is on.' },
-  AMPLIFY: { label: 'Amplify', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', dot: 'bg-emerald-500', desc: 'Accurate content that strengthens Eritrea’s case.', who: 'Share it more widely.' },
-  NO_ACTION: { label: 'No action', cls: 'bg-muted text-muted-foreground', dot: 'bg-muted-foreground', desc: 'Kept in the feed.', who: 'Nothing to do.' },
+/**
+ * Severity always carries a text label next to its colour (spec §4.7: never colour alone).
+ * Classes are defined in app/globals.css (.sev-pill, .sev-red|amber|info|green).
+ */
+export const SEVERITY_META: Record<FlagSeverity, { label: string; cls: string; dot: string; rank: number }> = {
+  RED: { label: 'Red', cls: 'sev-red', dot: 'bg-[var(--sev-red)]', rank: 3 },
+  AMBER: { label: 'Amber', cls: 'sev-amber', dot: 'bg-[var(--sev-amber)]', rank: 2 },
+  INFO: { label: 'Info', cls: 'sev-info', dot: 'bg-[var(--sev-info)]', rank: 1 },
 };
 
-export function ActionBadge({ action }: { action: Action | null }) {
-  if (!action) return <Badge cls="bg-muted text-muted-foreground">untriaged</Badge>;
-  const m = ACTION_META[action];
+export function SeverityBadge({ severity, children }: { severity: FlagSeverity; children?: React.ReactNode }) {
+  const m = SEVERITY_META[severity];
+  return <span className={clsx('sev-pill', m.cls)}><span className={clsx('h-1.5 w-1.5 rounded-full', m.dot)} aria-hidden />{children ?? m.label}</span>;
+}
+
+const STATUS_META: Record<FlagStatus, { label: string; cls: string }> = {
+  OPEN: { label: 'Open', cls: 'bg-primary/10 text-primary' },
+  ACKNOWLEDGED: { label: 'Acknowledged', cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' },
+  DISMISSED: { label: 'Dismissed', cls: 'bg-muted text-muted-foreground' },
+  SNOOZED: { label: 'Snoozed', cls: 'bg-violet-500/10 text-violet-700 dark:text-violet-300' },
+  RESOLVED: { label: 'Resolved', cls: 'bg-muted text-muted-foreground' },
+};
+
+export function FlagStatusBadge({ status }: { status: FlagStatus }) {
+  const m = STATUS_META[status];
   return <Badge cls={m.cls}>{m.label}</Badge>;
 }
 
-/** Shown on Rebut items whose central claim still needs checking before anyone answers. */
-export function needsFactCheck(it: { action: Action | null; finalAction?: Action | null; veracity: Veracity | null }): boolean {
-  return (it.finalAction ?? it.action) === 'REBUT' && it.veracity === 'UNVERIFIED';
-}
-
-export function FactCheckBadge() {
-  return <Badge cls="bg-sky-500/15 text-sky-700 dark:text-sky-300">needs fact-check</Badge>;
-}
-
-export function HarmBadge({ harm }: { harm: Harm | null }) {
-  if (!harm || harm === 'NONE') return null;
-  return <Badge cls="bg-red-600/15 text-red-700 dark:text-red-300">{harm.toLowerCase()}</Badge>;
-}
-
-const VERACITY_LABEL: Record<Veracity, string> = { SUPPORTED: 'accurate', REFUTED: 'false', MISLEADING: 'misleading', UNVERIFIED: 'unverified', NOT_A_CLAIM: 'opinion' };
-
-export function VeracityBadge({ v }: { v: Veracity | null }) {
-  if (!v) return null;
-  const cls = v === 'REFUTED' || v === 'MISLEADING' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300' : v === 'SUPPORTED' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-muted text-muted-foreground';
-  return <Badge cls={cls}>{VERACITY_LABEL[v]}</Badge>;
-}
-
-export const STANCE_META: Record<Stance, { label: string; cls: string; desc: string }> = {
-  HOSTILE: { label: 'hostile', cls: 'bg-rose-500/10 text-rose-700 dark:text-rose-300', desc: 'Attacks or seeks to harm Eritrea, its people or standing' },
-  CRITICAL: { label: 'critical', cls: 'bg-orange-500/10 text-orange-700 dark:text-orange-300', desc: 'Criticises policies or conditions, without hostility toward the nation' },
-  NEUTRAL: { label: 'neutral', cls: 'bg-muted text-muted-foreground', desc: 'Reports or mentions without taking a side' },
-  SUPPORTIVE: { label: 'supportive', cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', desc: 'Favourable to Eritrea’s case, standing or people' },
+/** Disease-activity category (DAS28-CRP / CDAI bands), with the band name always in text. */
+export const ACTIVITY_META: Record<string, { label: string; cls: string; color: string }> = {
+  remission: { label: 'Remission', cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300', color: '#059669' },
+  low: { label: 'Low activity', cls: 'bg-sky-500/10 text-sky-700 dark:text-sky-300', color: '#0284c7' },
+  moderate: { label: 'Moderate activity', cls: 'bg-amber-500/10 text-amber-700 dark:text-amber-300', color: '#d97706' },
+  high: { label: 'High activity', cls: 'bg-red-500/10 text-red-700 dark:text-red-300', color: '#dc2626' },
 };
 
-/** The author's stance toward Eritrea (E131). `quiet` hides neutral, for dense lists. */
-export function StanceBadge({ s, quiet = false }: { s: Stance | null; quiet?: boolean }) {
-  if (!s || (quiet && s === 'NEUTRAL')) return null;
-  const m = STANCE_META[s];
-  return <span title={`Stance toward Eritrea: ${m.desc}`}><Badge cls={m.cls}>{m.label}</Badge></span>;
+export function ActivityBadge({ category, value }: { category: string | null | undefined; value?: number | null }) {
+  if (!category) return <Badge cls="bg-muted text-muted-foreground">No recent score</Badge>;
+  const m = ACTIVITY_META[category] ?? { label: category, cls: 'bg-muted text-muted-foreground' };
+  return <Badge cls={m.cls}>{m.label}{value != null ? <span className="ml-1 tabular-nums opacity-80">{value.toFixed(1)}</span> : null}</Badge>;
+}
+
+const DRUG_CLASS_CLS: Record<string, string> = {
+  csDMARD: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
+  bDMARD: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
+  tsDMARD: 'bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-300',
+  glucocorticoid: 'bg-orange-500/10 text-orange-700 dark:text-orange-300',
+};
+
+export function DrugClassBadge({ drugClass }: { drugClass: string }) {
+  return <Badge cls={DRUG_CLASS_CLS[drugClass] ?? 'bg-muted text-muted-foreground'}>{drugClass}</Badge>;
+}
+
+/** Rule / model validation status (spec §4.4: defaults show as unvalidated until approved). */
+export function ValidationBadge({ validated }: { validated: boolean }) {
+  return validated
+    ? <Badge cls="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">Clinically approved</Badge>
+    : <Badge cls="bg-amber-500/10 text-amber-800 dark:text-amber-300">Unvalidated · requires clinical review</Badge>;
+}
+
+/** Marks anything produced by the experimental risk model. */
+export function ExperimentalBadge() {
+  return <Badge cls="bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-300">Experimental · synthetic training data</Badge>;
 }
 
 export function Badge({ children, cls }: { children: React.ReactNode; cls?: string }) {
@@ -92,7 +108,7 @@ export function PageHeader({ title, subtitle, icon: Icon, crumbs, children }: { 
     {crumbs && <Breadcrumbs crumbs={crumbs} />}
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div className="flex items-start gap-3">
-        {/* {Icon && <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-5 w-5" /></span>} */}
+        {Icon && <span className="mt-0.5 hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:flex"><Icon className="h-5 w-5" /></span>}
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
           {subtitle && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{subtitle}</p>}

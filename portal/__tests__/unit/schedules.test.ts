@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSimpleCron, simpleCron, asmaraTime, everyLabel, scheduledFor } from '@/lib/schedules';
+import { parseSimpleCron, simpleCron, stockholmTime, everyLabel, scheduledFor } from '@/lib/schedules';
 
 describe('schedules', () => {
   it('reads daily and weekly crons as a time and weekday', () => {
@@ -12,9 +12,8 @@ describe('schedules', () => {
     expect(simpleCron('09:00', 5)).toBe('0 9 * * 5');
     expect(() => simpleCron('25:00')).toThrow();
   });
-  it('shows Asmara time (UTC+3)', () => {
-    expect(asmaraTime('05:30')).toBe('08:30');
-    expect(asmaraTime('22:15')).toBe('01:15 (next day)');
+  it('shows Stockholm time', () => {
+    expect(stockholmTime('05:30')).toMatch(/^0[67]:30$/); // CET or CEST
   });
   it('dates a scheduled job by when it was due, not when it was queued', () => {
     const queued = Date.parse('2026-11-05T23:58:34Z'); // worker start

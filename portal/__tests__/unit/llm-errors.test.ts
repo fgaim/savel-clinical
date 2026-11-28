@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/prisma', () => ({ prisma: { llmUsage: { create: () => Promise.resolve() } } }));
 vi.mock('@/lib/settings', () => ({ modelChain: async () => ['a', 'b'] }));
-vi.mock('@/lib/config', () => ({ config: { llm: { apiUrl: () => 'http://lmguard', apiKey: () => 'k' } } }));
+vi.mock('@/lib/config', () => ({ config: { llm: { enabled: () => true, apiUrl: () => 'http://lmguard', apiKey: () => 'k' } } }));
 const { writeText, LLMError, LLMUnavailable } = await import('@/lib/llm');
 
 const respond = (...rs: (Response | Error)[]) => {

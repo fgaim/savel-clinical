@@ -11,7 +11,7 @@ export default async function Spend() {
   const max = Math.max(0.000001, ...u.daily.map((d) => d.cost));
   return (
     <>
-      <PageHeader title="LLM spend" subtitle="LMGuard enforces the budget cap (lmguard/config.yaml). Per-stage numbers are metered by erena on every call." />
+      <PageHeader title="LLM spend" subtitle="LMGuard enforces the budget cap (lmguard/config.yaml). Per-task numbers are metered by Savel Clinical on every call (with prompt version and subject reference)." />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Spent (budget window)" value={g ? usd(g.spend) : 'n/a'} />
         <Stat label="Budget" value={g?.maxBudget ? usd(g.maxBudget) : 'none'} />

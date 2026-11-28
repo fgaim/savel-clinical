@@ -29,9 +29,9 @@ async function setBudget(usd: string, alert = '80') {
 describe('number settings', () => {
   const def = (key: string) => SETTINGS.find((d) => d.key === key)!;
   it('keep values in range, and allow blank only where optional', () => {
-    expect(validate(def('email.dailyDelayMin'), '45', [])).toBe('45');
-    expect(() => validate(def('email.dailyDelayMin'), '400', [])).toThrow(/0 to 360/);
-    expect(() => validate(def('email.dailyDelayMin'), '', [])).toThrow();
+    expect(validate(def('clinical.snoozeDays'), '45', [])).toBe('45');
+    expect(() => validate(def('clinical.snoozeDays'), '400', [])).toThrow(/1 to 180/);
+    expect(() => validate(def('clinical.snoozeDays'), '', [])).toThrow();
     expect(validate(def('budget.monthlyUsd'), '', [])).toBe('');
     expect(validate(def('budget.monthlyUsd'), '25.5', [])).toBe('25.5');
     expect(() => validate(def('budget.monthlyUsd'), 'lots', [])).toThrow();

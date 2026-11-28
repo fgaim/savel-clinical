@@ -6,14 +6,16 @@ import { prisma } from '@/lib/prisma';
 import { Citations } from '@/lib/citations';
 import { LLMUnavailable } from '@/lib/llm';
 import { createLogger } from '@/lib/logger';
-import { runWarsay, type About, type WarsayEvent } from '@/lib/warsay/agent';
-import { chatEnabled, messagesLeftToday, pathTo } from '@/lib/warsay/conversations';
+import { runAssistant, type About, type AssistantEvent } from '@/lib/assistant/agent';
+import { chatEnabled, messagesLeftToday, pathTo } from '@/lib/assistant/conversations';
+import { CLINICAL_TOOLS } from '@/clinical/assistant/tools';
+import '@/clinical/prompts';
 
-const log = createLogger('warsay');
+const log = createLogger('assistant');
 
 /**
- * Ask Warsay (E191). Saves the member's message, then streams Warsay's work as server-sent events:
- * `user` (the saved message), `step`, `delta`, `reset`, `proposal`, then `done` with the saved
+ * Ask the assistant (erena Warsay E191). Saves the message, then streams the assistant's work as
+ * server-sent events: `user` (the saved message), `step`, `delta`, `reset`, then `done` with the saved
  * answer, or `error`. `edit` asks again with new words (a new branch); `regenerate` asks the same
  * question again (a new answer beside the old one).
  */
@@ -42,7 +44,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!q) return apiError(404, 'message not found');
     question = q;
   } else {
-    if ((await messagesLeftToday(user)) <= 0) return apiError(429, "You have reached today's limit of messages to Warsay. It resets at midnight UTC.");
+    if ((await messagesLeftToday(user)) <= 0) return apiError(429, "You have reached today's limit of messages to the assistant. It resets at midnight UTC.");
     const parentId = 'edit' in b ? (conv.messages.find((m) => m.id === b.edit && m.role === 'USER')?.parentId ?? null) : (b.parentId ?? null);
     if ('edit' in b && !conv.messages.some((m) => m.id === b.edit)) return apiError(404, 'message not found');
     if (parentId && !conv.messages.some((m) => m.id === parentId)) return apiError(400, 'unknown parent');
@@ -60,27 +62,29 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       };
       send('user', { id: question.id, content: question.content });
       try {
-        const out = await runWarsay({
+        const out = await runAssistant({
           caller: { id: user.id, name: user.name, role: user.role },
           about: (conv.about as About | null) ?? null,
           history: thread,
           cites,
-          emit: (e: WarsayEvent) => send(e.type, e),
+          tools: CLINICAL_TOOLS,
+          promptKey: 'clinical.assistant',
+          emit: (e: AssistantEvent) => send(e.type, e),
           signal: req.signal,
         });
         const saved = await prisma.chatMessage.create({
-          data: { conversationId: id, parentId: question.id, role: 'ASSISTANT', content: out.content, model: out.model, steps: out.steps as unknown as Prisma.InputJsonValue, proposals: out.proposals.length ? (out.proposals as unknown as Prisma.InputJsonValue) : undefined },
+          data: { conversationId: id, parentId: question.id, role: 'ASSISTANT', content: out.content, model: out.model, steps: out.steps as unknown as Prisma.InputJsonValue },
         });
         const first = !conv.messages.some((m) => m.role === 'USER' && m.id !== question.id);
         await prisma.chatConversation.update({
           where: { id },
           data: { refs: cites.entries() as unknown as Prisma.InputJsonValue, ...(first && conv.title === 'New chat' ? { title: titleFrom(question.content) } : {}) },
         });
-        send('done', { message: { id: saved.id, parentId: saved.parentId, role: 'ASSISTANT', content: saved.content, steps: out.steps, proposals: out.proposals, model: out.model, createdAt: saved.createdAt } });
+        send('done', { message: { id: saved.id, parentId: saved.parentId, role: 'ASSISTANT', content: saved.content, steps: out.steps, model: out.model, createdAt: saved.createdAt } });
       } catch (e) {
         if (req.signal.aborted) { controller.close(); return; }
-        log.warn({ err: (e as Error).message, conversation: id }, 'warsay failed');
-        send('error', { error: e instanceof LLMUnavailable ? 'Warsay is unavailable right now (the AI service or this month\'s budget). Try again later.' : 'Something went wrong. Try again.' });
+        log.warn({ err: (e as Error).message, conversation: id }, 'assistant failed');
+        send('error', { error: e instanceof LLMUnavailable ? 'The assistant is unavailable right now (the AI service or this month\'s budget). Try again later.' : 'Something went wrong. Try again.' });
       }
       controller.close();
     },

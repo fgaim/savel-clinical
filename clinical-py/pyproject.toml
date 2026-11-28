@@ -1,7 +1,7 @@
 [project]
 name = "savel-clinical-py"
-version = "0.1.0"
-description = "Savel Clinical Python sidecar: PubMed NCBI ingestion and experimental synthetic risk model"
+version = "0.2.0"
+description = "Savel Clinical Python sidecar: public-source text extraction, PubMed abstracts, experimental synthetic risk model"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115.0",
@@ -10,4 +10,6 @@ dependencies = [
     "pydantic>=2.10.0",
     "numpy>=2.1.0",
     "scikit-learn>=1.5.0",
+    "trafilatura>=2.0",
+    "pypdf>=5.1",
 ]

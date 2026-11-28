@@ -1,12 +1,11 @@
 import { readDoc } from '@/lib/docs';
 
-/** Guide pages (like Savel's Help): Markdown under docs/, rendered for signed-in users. */
+/** Guide pages (like Savel's Help): Markdown under docs/guide/, rendered for signed-in staff. */
 export const GUIDE_DOCS = [
-  { slug: 'why', title: 'Why erena.fyi', file: 'WHY-ERENA-FYI.md', blurb: 'Our history, the information war, and why this platform exists.' },
-  { slug: 'handbook', title: 'Handbook', file: 'guide/HANDBOOK.md', blurb: 'How the team works: the queues, drafts, publishing and roles.' },
-  { slug: 'standards', title: 'Editorial standards', file: 'guide/STANDARDS.md', blurb: 'The rules every response follows: truth, sources, privacy and corrections.' },
-  { slug: 'warsay', title: 'Warsay, the assistant', file: 'guide/WARSAY.md', blurb: 'Ask Warsay in Chat: research, analysis and drafting from everything erena knows, with its sources.' },
-  { slug: 'ai-assistant', title: 'Your AI assistant', file: 'guide/AI-ASSISTANT.md', blurb: 'Connect Claude, Codex or another assistant to erena to research and write long-form pieces (editors and admins).' },
+  { slug: 'why', title: 'Why Savel Clinical', file: 'guide/WHY.md', blurb: 'The problem in long-term care of chronic immune disease, and what this platform does about it.' },
+  { slug: 'handbook', title: 'How it works', file: 'guide/HANDBOOK.md', blurb: 'Today, the worklist, flags and their rules, pre-visit briefs, the clinic brief and patient-reported data.' },
+  { slug: 'safety', title: 'Safety and trust', file: 'guide/SAFETY.md', blurb: 'No LLM in the decision path, every output traceable, rules approved by a clinical lead, and what this prototype is not.' },
+  { slug: 'assistant', title: 'The assistant', file: 'guide/ASSISTANT.md', blurb: 'What to ask the clinical assistant, how it cites, and when it declines.' },
 ] as const;
 
 export type GuideDoc = (typeof GUIDE_DOCS)[number];

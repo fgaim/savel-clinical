@@ -1,16 +1,14 @@
 import { notFound } from 'next/navigation';
 import { requireAuth } from '@/lib/require-auth';
 import { prisma } from '@/lib/prisma';
-import { activePath, chatAccess } from '@/lib/warsay/conversations';
-import type { About } from '@/lib/warsay/agent';
+import { activePath, chatAccess } from '@/lib/assistant/conversations';
+import type { About } from '@/lib/assistant/agent';
 import { ChatView, type Msg } from '@/components/chat/chat-view';
 import { ChatHeader } from '@/components/chat/chat-header';
 
 const STARTERS: Record<About['kind'], string[]> = {
-  item: ['What does this post claim, and is it true?', 'Draft a short reply to it.', 'Who is behind it, and have they said this before?', 'How does it fit the wider narrative?'],
-  narrative: ['Explain this narrative and where it started.', 'Who is pushing it, and how fast is it growing?', 'What is the strongest evidence against it?', 'Draft a rebuttal thread.'],
-  actor: ['What does this actor say about Eritrea, and how often?', 'Which of its posts did we rebut or flag?', 'How has its stance changed recently?', 'Which narratives does it push?'],
-  brief: ['Summarise this brief in five points.', 'What should I act on first?', 'Explain the main story in more depth.', 'Draft a short post for the community about it.'],
+  patient: ['Summarise how this patient has done over the last year.', 'Why is this patient flagged, and what does the guideline say?', 'When were safety labs last checked, and what is due?', 'Has this patient had a flare after a dose reduction before?'],
+  flag: ['Explain this flag and the data behind it.', 'What does the cited guideline recommend reviewing?', 'Has this patient had this flag before?', 'What changed since the last visit?'],
 };
 
 export default async function ChatPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ask?: string }> }) {

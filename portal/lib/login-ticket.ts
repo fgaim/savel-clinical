@@ -10,7 +10,7 @@ const TTL_MS = 5 * 60_000;
 function sign(payload: string): string {
   const s = process.env.AUTH_SECRET;
   if (!s) throw new Error('AUTH_SECRET is required');
-  return createHmac('sha256', `erena-login:${s}`).update(payload).digest('base64url');
+  return createHmac('sha256', `clinical-login:${s}`).update(payload).digest('base64url');
 }
 
 export function issueTicket(userId: string, now = Date.now()): string {

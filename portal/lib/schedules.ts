@@ -1,27 +1,22 @@
 /**
  * Recurring work (BullMQ job schedulers on the scheduler queue) and what admins see of it in
- * Admin → Schedules. Collection and network analysis run on fixed intervals; the brief times
+ * Admin → Schedules. Rule re-evaluation and the clinic brief run on cron patterns that
  * come from settings and are re-registered whenever an admin changes them.
  */
 import { QUEUES, queue, BRIEF_RETRY } from '@/lib/queue';
 import { getSetting } from '@/lib/settings';
 
-export type ScheduleKey = 'tick' | 'network' | 'brief-daily' | 'brief-weekly' | 'audio-sweep' | 'factcheck-sweep' | 'fulltext-sweep';
+export type ScheduleKey = 'rules' | 'brief-weekly';
 
-export const SCHEDULES: { key: ScheduleKey; label: string; what: string; setting?: 'schedule.dailyBrief' | 'schedule.weeklyBrief'; everyMs?: number }[] = [
-  { key: 'tick', label: 'Collect and triage', what: 'Collects from every source that is due (each source has its own interval), then triages anything new: labels, fact-checks and agent drafts follow from there.', everyMs: 5 * 60_000 },
-  { key: 'network', label: 'Network analysis', what: 'Looks for accounts posting the same content at nearly the same time and proposes coordination clusters for editors to review. Also recounts each actor’s stance from its last 90 days of posts.', everyMs: 6 * 60 * 60_000 },
-  { key: 'brief-daily', label: 'Daily brief', what: 'Writes the situation brief for the last day and emails it to members who asked for it.', setting: 'schedule.dailyBrief' },
-  { key: 'brief-weekly', label: 'Weekly digest', what: 'Writes the digest of the week’s main events and emails it to members who asked for it.', setting: 'schedule.weeklyBrief' },
-  { key: 'factcheck-sweep', label: 'Fact-check sweep', what: 'Checks the posts in Check the fact-checking agent has not looked at yet (the daily budget was spent when they arrived), within today’s budget. People see only what the agent could not settle.', everyMs: 60 * 60_000 },
-  { key: 'fulltext-sweep', label: 'Full-text sweep', what: 'Reads the page of relevant posts that hold only a search snippet, so readers and triage see the whole post. A post nobody has decided yet is triaged again on its full text; the others get their synopsis written separately.', everyMs: 60 * 60_000 },
-  { key: 'audio-sweep', label: 'Audio clean-up', what: 'Deletes brief and article recordings that no longer match their text (edited, rebuilt or removed), draft recordings after 48 hours, and recordings left unfinished.', everyMs: 6 * 60 * 60_000 },
+export const SCHEDULES: { key: ScheduleKey; label: string; what: string; setting?: 'schedule.rules' | 'schedule.weeklyBrief'; everyMs?: number }[] = [
+  { key: 'rules', label: 'Rules re-evaluation', what: 'Runs the active rule set over every patient, so time-based flags (overdue safety labs, missing follow-up, sustained remission) open on the day they become true.', setting: 'schedule.rules' },
+  { key: 'brief-weekly', label: 'Weekly clinic brief', what: 'Writes the brief of what changed across the cohort in the last week (new red flags, patients reaching target, tapering-review candidates, overdue labs) and emails it to staff who asked for it.', setting: 'schedule.weeklyBrief' },
 ];
 
-/** (Re)register the brief schedules from settings. Called at worker start and after an admin edits them. */
-export async function applyBriefSchedules() {
+/** (Re)register the schedules from settings. Called at worker start and after an admin edits them. */
+export async function applySchedules() {
   const q = queue(QUEUES.scheduler);
-  await q.upsertJobScheduler('brief-daily', { pattern: await getSetting<string>('schedule.dailyBrief'), tz: 'UTC' }, { name: 'brief-daily', opts: BRIEF_RETRY });
+  await q.upsertJobScheduler('rules', { pattern: await getSetting<string>('schedule.rules'), tz: 'UTC' }, { name: 'rules', opts: { attempts: 1 } });
   await q.upsertJobScheduler('brief-weekly', { pattern: await getSetting<string>('schedule.weeklyBrief'), tz: 'UTC' }, { name: 'brief-weekly', opts: BRIEF_RETRY });
 }
 
@@ -55,10 +50,12 @@ export function simpleCron(time: string, weekday?: number): string {
   return `${Number(m[2])} ${Number(m[1])} * * ${weekday ?? '*'}`;
 }
 
-/** Eritrea keeps UTC+3 all year (no daylight saving), so Asmara time is a fixed offset. */
-export function asmaraTime(time: string): string {
+/** The time in Stockholm for a UTC "HH:MM" today (CET/CEST, via Intl). */
+export function stockholmTime(time: string): string {
   const [h, m] = time.split(':').map(Number);
-  return `${String((h + 3) % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}${h + 3 >= 24 ? ' (next day)' : ''}`;
+  const d = new Date();
+  d.setUTCHours(h, m, 0, 0);
+  return new Intl.DateTimeFormat('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Stockholm' }).format(d);
 }
 
 export function everyLabel(ms: number): string {

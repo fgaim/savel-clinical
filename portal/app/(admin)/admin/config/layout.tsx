@@ -1,8 +1,8 @@
-import { SlidersHorizontal, Bot, Workflow, BadgeCheck, Archive, Mail, ToggleRight, Wallet, Newspaper } from 'lucide-react';
+import { SlidersHorizontal, Bot, Workflow, Mail, ToggleRight, Wallet, Stethoscope } from 'lucide-react';
 import { SectionShell } from '@/components/section-nav';
 import { CONFIG_GROUPS } from '@/lib/config-groups';
 
-const ICONS = { features: <ToggleRight />, models: <Bot />, budget: <Wallet />, briefs: <Newspaper />, pipeline: <Workflow />, publishing: <BadgeCheck />, evidence: <Archive />, email: <Mail /> };
+const ICONS = { features: <ToggleRight />, models: <Bot />, budget: <Wallet />, pipeline: <Workflow />, clinical: <Stethoscope />, email: <Mail /> };
 
 export default function ConfigLayout({ children }: { children: React.ReactNode }) {
   return (

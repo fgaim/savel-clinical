@@ -15,7 +15,7 @@ const memory = new Map<string, { n: number; reset: number }>();
 
 /** Returns true when the call is allowed. */
 export async function hit(key: string, rule: { limit: number; windowSec: number }): Promise<boolean> {
-  const k = `erena:rl:${key}`;
+  const k = `clinical:rl:${key}`;
   try {
     const res = await redis().multi().incr(k).expire(k, rule.windowSec, 'NX').exec();
     const n = Number(res?.[0]?.[1] ?? 1);

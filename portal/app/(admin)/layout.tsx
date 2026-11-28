@@ -11,7 +11,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const [s, prefs] = await Promise.all([shellState(user.id), currentDatePrefs()]);
   return (
     <DatePrefsProvider prefs={prefs}>
-    <AppShell user={{ name: user.name, email: user.email, role: user.role, image: user.image }} isAdmin area="admin" counts={s.counts} initialCollapsed={s.collapsed} initialFolded={s.folded} version={s.version} logout={logout}>
+    <AppShell user={{ name: user.name, email: user.email, role: user.role, image: user.image, title: user.title }} isAdmin area="admin" counts={s.counts} initialCollapsed={s.collapsed} initialFolded={s.folded} version={s.version} logout={logout}>
       {children}
     </AppShell>
     </DatePrefsProvider>

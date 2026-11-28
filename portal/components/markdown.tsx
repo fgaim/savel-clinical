@@ -24,7 +24,7 @@ function Figure({ src, alt }: { src?: string | Blob; alt?: string }) {
   if (typeof src !== 'string') return null;
   return (
     <span className="not-prose my-5 block">
-      {/* eslint-disable-next-line @next/next/no-img-element -- the article's own figure, served by erena */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- the article's own figure, served by the app */}
       <img src={src} alt={alt ?? ''} loading="lazy" className="mx-auto max-h-[36rem] w-auto max-w-full rounded-md border border-border" />
       {alt && <span className="mt-1.5 block text-xs leading-snug text-muted-foreground">{alt}</span>}
     </span>
@@ -42,7 +42,7 @@ export function Markdown({ children, anchors = false, figures = false }: { child
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
-          // Links inside erena stay in the tab; anything external opens a new one.
+          // Links inside the app stay in the tab; anything external opens a new one.
           a: ({ href, ...p }) => (href?.startsWith('/') || href?.startsWith('#') ? <a href={href} {...p} /> : <a href={href} {...p} target="_blank" rel="noopener noreferrer" />),
           ...(anchors ? { h2: heading('h2'), h3: heading('h3') } : {}),
           ...(figures ? { img: Figure } : {}),

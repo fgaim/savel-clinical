@@ -11,9 +11,9 @@ export type Person = { id: string; name: string; hint?: string };
  * Comment box with @mentions (E122). Type "@" and a few letters to pick a teammate; the box
  * shows "@Name" and the submitted body carries a token tied to their id, so they are notified.
  */
-export function CommentBox({ action, itemId, parentId, people, placeholder, autoFocus }: {
+export function CommentBox({ action, flagId, parentId, people, placeholder, autoFocus }: {
   action: (fd: FormData) => Promise<void>;
-  itemId: string;
+  flagId: string;
   parentId?: string;
   people: Person[];
   placeholder?: string;
@@ -76,7 +76,7 @@ export function CommentBox({ action, itemId, parentId, people, placeholder, auto
       }}
       className="space-y-2"
     >
-      <input type="hidden" name="itemId" value={itemId} />
+      <input type="hidden" name="flagId" value={flagId} />
       {parentId && <input type="hidden" name="parentId" value={parentId} />}
       <div className="relative">
         <textarea

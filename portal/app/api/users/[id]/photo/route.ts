@@ -5,7 +5,7 @@ import { apiError } from '@/lib/api-error';
 
 /**
  * A member's profile photo (?size=sm: the 24 px thumbnail). Any signed-in member may see it:
- * erena is a team workspace and photos appear beside comments and on items. The URL carries a
+ * Savel Clinical is a team workspace and photos appear beside comments and on flags. The URL carries a
  * version, so it can be cached for long.
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

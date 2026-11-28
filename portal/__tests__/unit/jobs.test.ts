@@ -5,14 +5,14 @@ vi.mock('@/lib/queue', async () => ({ QUEUES: (await vi.importActual<typeof impo
 const { describe, QUEUE_INFO } = await import('@/lib/jobs');
 const { QUEUES } = await import('@/lib/queue');
 
-group('background jobs page (E164)', () => {
+group('background jobs page (erena E164)', () => {
   it('explains every queue in plain words', () => {
     expect(Object.keys(QUEUE_INFO).sort()).toEqual(Object.keys(QUEUES).sort());
   });
   it('says what a job is about and links to it', () => {
-    expect(describe('collect', { name: 'collect', data: { sourceId: 'borkena', manual: true } }, new Map([['borkena', 'Borkena']]))).toEqual({ what: 'Borkena (run by hand)', href: '/admin/sources/borkena' });
-    expect(describe('draft', { name: 'draft', data: { itemId: 'abc', kind: 'SHORT_REPLY', auto: true } })).toEqual({ what: 'short reply (agent)', href: '/items/abc' });
-    expect(describe('scheduler', { name: 'tick', data: {} }).what).toBe('Collect and triage');
-    expect(describe('stance', { name: 'backfill', data: { days: 90 } }).what).toBe('Older posts, last 90 days');
+    expect(describe('rules', { name: 'patients', data: { patientIds: ['a', 'b'] } })).toEqual({ what: '2 patients', href: '/worklist' });
+    expect(describe('rules', { name: 'cohort', data: {} }).what).toBe('Whole cohort');
+    expect(describe('summary', { name: 'summary', data: { patientId: 'SYN-RA-0001' } })).toEqual({ what: 'Pre-visit summary', href: '/patients/SYN-RA-0001/summary' });
+    expect(describe('scheduler', { name: 'rules', data: {} }).what).toBe('Rules re-evaluation');
   });
 });

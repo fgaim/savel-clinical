@@ -2,40 +2,12 @@
 
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
-import { runSourceNow, toggleSource, bulkSources } from '@/app/actions';
 import { Avatar } from '@/components/avatar';
 import { DataTable, type Column, type TableView } from '@/components/data-table';
 
 type Common = { total: number; page: number; pageSize: number; sort: { id: string; desc: boolean } | null; view: TableView; toolbar?: React.ReactNode };
 const pill = (label: string, cls: string, title?: string) => <span title={title} className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${cls}`}>{label}</span>;
 const right = (v: number | string) => <div className="text-right tabular-nums">{v}</div>;
-
-// ------------------------------------------------------------------ sources
-export type SourceRow = { id: string; name: string; category: string; kind: string; tier: number; every: string; lastRun: string; lastCount: number; items: number; health: { label: string; cls: string; title?: string }; enabled: boolean };
-
-export function SourcesTable({ rows, admin, filters, back, ...c }: Common & { rows: SourceRow[]; admin: boolean; filters: Record<string, string | undefined>; back: string }) {
-  const columns: Column<SourceRow>[] = [
-    { id: 'name', accessorKey: 'name', header: 'Source', size: 230, enableHiding: false, cell: ({ row: { original: s } }) => <div className={`min-w-0 ${s.enabled ? '' : 'opacity-50'}`}><Link href={`/admin/sources/${s.id}`} className="block truncate font-medium hover:text-primary">{s.name}</Link><div className="muted truncate text-xs">{s.id} · {s.category}</div></div> },
-    { id: 'kind', accessorKey: 'kind', header: 'Kind', size: 90, cell: ({ row }) => <span className="text-xs">{row.original.kind}</span> },
-    { id: 'tier', accessorKey: 'tier', header: 'Tier', size: 60, cell: ({ row }) => <span className="text-xs">{row.original.tier}</span> },
-    { id: 'every', accessorKey: 'every', header: 'Every', size: 70, cell: ({ row }) => <span className="text-xs">{row.original.every}</span> },
-    { id: 'run', accessorKey: 'lastRun', header: 'Last run', size: 100, cell: ({ row }) => <span className="text-xs whitespace-nowrap">{row.original.lastRun}</span> },
-    { id: 'count', accessorKey: 'lastCount', header: 'Found', size: 85, meta: { align: 'right' }, cell: ({ row }) => right(row.original.lastCount) },
-    { id: 'items', accessorKey: 'items', header: 'Items', size: 80, meta: { align: 'right' }, cell: ({ row }) => right(row.original.items) },
-    { id: 'health', accessorKey: 'health', header: 'Health', size: 100, cell: ({ row }) => pill(row.original.health.label, row.original.health.cls, row.original.health.title) },
-    { id: 'actions', header: '', size: 170, enableSorting: false, enableHiding: false, enableResizing: false,
-      cell: ({ row: { original: s } }) => (
-        <div className="flex justify-end gap-1">
-          <form action={runSourceNow}><input type="hidden" name="id" value={s.id} /><button className="btn h-7 px-2 text-xs" disabled={!s.enabled}>Run</button></form>
-          {admin && <form action={toggleSource}><input type="hidden" name="id" value={s.id} /><button className="btn h-7 px-2 text-xs">{s.enabled ? 'Turn off' : 'Turn on'}</button></form>}
-        </div>
-      ) },
-  ];
-  return (
-    <DataTable id="sources" columns={columns} data={rows} getRowId={(r) => r.id} {...c} pin="name" empty="No sources match."
-      bulk={admin ? { action: bulkSources, filters, back, actions: [{ op: 'run', label: 'Run now' }, { op: 'enable', label: 'Turn on' }, { op: 'disable', label: 'Turn off', danger: true }] } : undefined} />
-  );
-}
 
 // ------------------------------------------------------------------ users
 export type UserRow = { id: string; name: string | null; email: string; image: string | null; role: string; state: string; stateCls: string; mfa: boolean; last: string | null };

@@ -1,21 +1,18 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { Bot, Workflow, BadgeCheck, Archive, Mail, RotateCcw, Info, ToggleRight, Wallet, Newspaper, CalendarClock } from 'lucide-react';
-import { PARENT_TASK, describeSettings, getSetting, type ModelTask } from '@/lib/settings';
+import { Bot, Workflow, Mail, RotateCcw, Info, ToggleRight, Wallet, Stethoscope, HardDrive } from 'lucide-react';
+import { PARENT_TASK, describeSettings, type ModelTask } from '@/lib/settings';
 import { availableModels, globalSpend } from '@/lib/spend';
 import { budgetState } from '@/lib/budget';
-import { parseSimpleCron, asmaraTime, WEEKDAYS } from '@/lib/schedules';
-import { prisma } from '@/lib/prisma';
 import { configGroupBySlug } from '@/lib/config-groups';
 import { saveConfig, resetConfig } from '@/app/actions';
 import { Toast } from '@/components/toast';
 import { Badge, SectionPanel } from '@/components/ui';
-import { BriefScheduleForm } from '@/components/brief-schedule-form';
 
-const ICONS = { features: ToggleRight, models: Bot, budget: Wallet, briefs: Newspaper, pipeline: Workflow, publishing: BadgeCheck, evidence: Archive, email: Mail };
+const ICONS = { features: ToggleRight, models: Bot, budget: Wallet, pipeline: Workflow, clinical: Stethoscope, email: Mail };
 const SOURCE_CLS: Record<string, string> = { portal: 'bg-primary/15 text-primary', environment: 'bg-sky-500/15 text-sky-700 dark:text-sky-300', default: 'bg-muted text-muted-foreground' };
 
-const TASK_NAME: Partial<Record<ModelTask, string>> = { writer: 'writing', verifier: 'citation-verifier', triage: 'triage' };
+const TASK_NAME: Partial<Record<ModelTask, string>> = { summary: 'pre-visit summary', verifier: 'claim-verifier', extraction: 'extraction' };
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
 /** What a blank task model falls back to: the task it split from, else the primary. */
@@ -42,10 +39,15 @@ export default async function ConfigGroupPage({ params, searchParams }: { params
     <>
       {sp.saved && <Toast>{sp.saved === 'reset' ? 'Setting reset to its default.' : 'Saved.'}</Toast>}
       {sp.error && <Toast variant="error">{sp.error}</Toast>}
-      {g.slug === 'briefs' && <BriefTimes />}
       <form action={saveConfig}>
         <input type="hidden" name="group" value={g.id} />
         <SectionPanel icon={ICONS[g.slug]} title={g.id} text={g.text}>
+          {isModels && models.length > 0 && (
+            <div className="mb-4 flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground">
+              <HardDrive className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+              <span>{models.length} models available through LMGuard{models.some((m) => /ollama|local/i.test(m)) ? ', including local open-weight models (data stays on this server)' : ''}. Choose per task; blank tasks follow the model named in their placeholder. Evaluation reports cost and latency per model.</span>
+            </div>
+          )}
           {isModels && !models.length && (
             <div className="mb-4 flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -99,38 +101,5 @@ export default async function ConfigGroupPage({ params, searchParams }: { params
         </SectionPanel>
       </form>
     </>
-  );
-}
-
-/** When briefs are written, and who gets them by email: the same schedule forms as Admin → Schedules. */
-async function BriefTimes() {
-  const [daily, weekly, members, memberWeekly, subsDaily, subsWeekly] = await Promise.all([
-    getSetting<string>('schedule.dailyBrief'), getSetting<string>('schedule.weeklyBrief'),
-    prisma.user.count({ where: { status: 'ACTIVE', emailBriefs: true } }), prisma.user.count({ where: { status: 'ACTIVE', emailWeeklyBrief: true } }),
-    prisma.subscriber.count({ where: { status: 'ACTIVE', daily: true } }), prisma.subscriber.count({ where: { status: 'ACTIVE', weekly: true } }),
-  ]);
-  const when = (cron: string) => {
-    const s = parseSimpleCron(cron);
-    return s ? `${s.weekday !== undefined ? `${WEEKDAYS[s.weekday]}s` : 'Every day'} at ${s.time} UTC (${asmaraTime(s.time)} Asmara)` : cron;
-  };
-  const n = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-  const rows = [
-    { kind: 'brief-daily' as const, title: 'Daily brief', cron: daily, who: `Emailed to ${n(members, 'member')} and ${n(subsDaily, 'subscriber')}, after the correction time below.` },
-    { kind: 'brief-weekly' as const, title: 'Weekly digest', cron: weekly, who: `Emailed to ${n(memberWeekly, 'member')} when it is written; reaches ${n(subsWeekly, 'subscriber')} once an editor approves it.` },
-  ];
-  return (
-    <SectionPanel icon={CalendarClock} title="When briefs are written" text="Times are UTC; Asmara is UTC+3 all year. Admin → Schedules shows the last and next runs." className="mb-4">
-      <div className="divide-y divide-border">
-        {rows.map((r) => (
-          <div key={r.kind} className="grid gap-3 py-3 md:grid-cols-[1fr_auto] md:items-end">
-            <div>
-              <div className="text-sm font-medium">{r.title}: {when(r.cron)}</div>
-              <p className="text-xs text-muted-foreground">{r.who}</p>
-            </div>
-            <BriefScheduleForm kind={r.kind} pattern={r.cron} back="/admin/config/briefs" />
-          </div>
-        ))}
-      </div>
-    </SectionPanel>
   );
 }

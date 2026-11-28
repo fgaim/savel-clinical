@@ -1,13 +1,11 @@
 /** Admin → Configuration sub-pages: one per settings group (lib/settings.ts `group`). */
 export const CONFIG_GROUPS = [
-  { slug: 'features', id: 'Features', text: 'Which features appear in the sidebar. Hiding is not disabling: pages still open from links, and data keeps being collected and analysed. Show a feature when the team is ready for it.' },
-  { slug: 'models', id: 'Models', text: 'Which models do the work. Every call goes through LMGuard.' },
-  { slug: 'budget', id: 'Budget', text: 'How much erena may spend on AI each month, and when admins are warned.' },
-  { slug: 'briefs', id: 'Briefs', text: 'When the daily brief and weekly digest are written and emailed. Who receives them is under Subscribers and in each member\'s Settings.' },
-  { slug: 'pipeline', id: 'Pipeline', text: 'Switch AI processing and agent drafting on or off.' },
-  { slug: 'publishing', id: 'Publishing', text: 'The public site and the rules for what reaches it.' },
-  { slug: 'evidence', id: 'Evidence', text: 'How evidence is preserved.' },
-  { slug: 'email', id: 'Email', text: 'The sender address for every email erena sends (Resend). Brief emails are under Briefs.' },
+  { slug: 'features', id: 'Features', text: 'Which modules appear. Hiding is not disabling: data keeps being computed, and pages still open from links.' },
+  { slug: 'models', id: 'Models', text: 'Which models do each clinical task. Every call goes through LMGuard, so commercial APIs and local open-weight models are interchangeable. LLMs never compute a flag.' },
+  { slug: 'pipeline', id: 'Pipeline', text: 'Switch AI processing on or off, and serve cached outputs for repeatable demos.' },
+  { slug: 'clinical', id: 'Clinical', text: 'Worklist and follow-up behaviour. Rule thresholds live in Rules (versioned, with clinical approval), not here.' },
+  { slug: 'budget', id: 'Budget', text: 'How much Savel Clinical may spend on AI each month, and when admins are warned.' },
+  { slug: 'email', id: 'Email', text: 'The sender address for every email (Resend), and whether the clinic brief is emailed.' },
 ] as const;
 
 export type ConfigGroup = (typeof CONFIG_GROUPS)[number];

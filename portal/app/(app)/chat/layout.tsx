@@ -1,13 +1,13 @@
 import { notFound } from 'next/navigation';
 import { requireAuth } from '@/lib/require-auth';
 import { prisma } from '@/lib/prisma';
-import { chatEnabled } from '@/lib/warsay/conversations';
+import { chatEnabled } from '@/lib/assistant/conversations';
 import { ChatHistory } from '@/components/chat/chat-history';
 
-export const metadata = { title: 'Warsay' };
+export const metadata = { title: 'Assistant' };
 
 /**
- * Warsay (E191): the member's chats beside the open one on wide screens. The area is exactly the
+ * The assistant (erena Warsay E191): the clinician's chats beside the open one on wide screens. The area is exactly the
  * window's height, so only the conversation scrolls and the composer stays put (as in Savel's chat).
  * Heights: main has 1.5rem of padding above and below; narrow screens add the 3.5rem top bar.
  */

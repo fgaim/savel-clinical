@@ -6,12 +6,13 @@ import { DatePrefsProvider } from '@/components/when';
 
 export const dynamic = 'force-dynamic';
 
+/** Staff area: nurses, clinicians, clinical leads and admins. Patients are sent to their portal. */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const user = await requireAuth();
+  const user = await requireAuth('NURSE');
   const [s, prefs] = await Promise.all([shellState(user.id), currentDatePrefs()]);
   return (
     <DatePrefsProvider prefs={prefs}>
-    <AppShell user={{ name: user.name, email: user.email, role: user.role, image: user.image }} isAdmin={hasRole(user.role, 'ADMIN')} area="app" counts={s.counts} initialCollapsed={s.collapsed} initialFolded={s.folded} version={s.version} logout={logout}>
+    <AppShell user={{ name: user.name, email: user.email, role: user.role, image: user.image, title: user.title }} isAdmin={hasRole(user.role, 'ADMIN')} area="app" counts={s.counts} initialCollapsed={s.collapsed} initialFolded={s.folded} version={s.version} logout={logout}>
       {children}
     </AppShell>
     </DatePrefsProvider>
