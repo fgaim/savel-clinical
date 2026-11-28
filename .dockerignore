@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+.data
+node_modules
+portal/node_modules
+portal/.next
+portal/generated
+clinical-py/.venv
+**/__pycache__
+.DS_Store

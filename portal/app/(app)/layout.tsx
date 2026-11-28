@@ -1,13 +1,13 @@
-import { requireAuth } from '@/lib/require-auth';
+import { hasRole, requireAuth } from '@/lib/require-auth';
 import { signOut } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
-import { Sidebar } from '@/components/layout/sidebar';
+import { shellState } from '@/lib/shell';
+import { AppShell } from '@/components/layout/sidebar';
+
+export const dynamic = 'force-dynamic';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireAuth('CLINICIAN');
-  const openRedCount = await prisma.clinicalFlag.count({
-    where: { status: 'OPEN', severity: 'RED' },
-  });
+  const s = await shellState();
 
   async function handleSignOut() {
     'use server';
@@ -15,11 +15,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-2.25rem)] bg-[var(--page-surface)]">
-      <Sidebar user={user} openRedCount={openRedCount} signOutAction={handleSignOut} />
-      <main className="min-w-0 flex-1 overflow-x-hidden p-6 lg:p-8">
-        <div className="mx-auto max-w-7xl">{children}</div>
-      </main>
-    </div>
+    <AppShell
+      user={{ name: user.name, email: user.email, role: user.role }}
+      isAdmin={hasRole(user.role, 'ADMIN')}
+      area="app"
+      counts={s.counts}
+      initialCollapsed={s.collapsed}
+      initialFolded={s.folded}
+      version={s.version}
+      logout={handleSignOut}
+    >
+      {children}
+    </AppShell>
   );
 }

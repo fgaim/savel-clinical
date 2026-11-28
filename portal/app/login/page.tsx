@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { Activity } from 'lucide-react';
 import { auth, signIn } from '@/lib/auth';
 import { AuthError } from 'next-auth';
+import { PrototypeBanner } from '@/components/prototype-banner';
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const session = await auth();
@@ -23,7 +24,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   }
 
   return (
-    <main className="flex min-h-[calc(100vh-2.25rem)] items-center justify-center bg-[var(--page-surface)] p-4">
+    <div className="min-h-screen bg-page-surface">
+      <PrototypeBanner />
+      <main className="flex min-h-[calc(100vh-2.25rem)] items-center justify-center p-4">
       <div className="panel w-full max-w-sm p-6">
         <div className="mb-6 flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
@@ -54,5 +57,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </form>
       </div>
     </main>
+    </div>
   );
 }

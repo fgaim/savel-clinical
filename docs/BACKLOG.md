@@ -43,12 +43,13 @@ Every commit references its task ID (`C###`) and layer prefix (`[platform]`, `[c
 ## M6 — Demo Script, Traceability & Clinical Validation Pack
 
 - [x] **C013** `[docs]` Write IEC 62304-style `docs/TRACEABILITY.md`, 10-minute scripted `docs/DEMO_SCRIPT.md` with latency & $/patient/month cost report, `docs/OPEN_CLINICAL_QUESTIONS.md`, `README.md`, and `docs/BACKLOG.md`.
+- [x] **C014** `[platform]` Port `erena.fyi` viewport-fixed collapsible `AppShell` sidebar with foldable groups and `UserMenu` (`ThemeMenu`, settings, sign-out), TanStack Table v9 `DataTable` on Worklist & Patients, `/settings/appearance`, and complete Admin Area (`/admin`, `/admin/users`, `/admin/spend`, `/admin/prompts`, `/admin/jobs`, `/admin/audit`, `/admin/config`).
 
 ---
 
 ## Next Phase (Planned)
 
-- [ ] **C014** `[clinical]` Run clinician validation sessions with Swedish rheumatologists to calibrate R1–R8 thresholds, per-drug lab monitoring intervals, and alert fatigue.
-- [ ] **C015** `[clinical]` Add Playwright E2E smoke suite against the live Docker Compose stack (`http://localhost:3200`).
-- [ ] **C016** `[platform]` Deploy research prototype to `clinical.savel.ai` (Dokploy, EU hosting, TLS, TOTP MFA enforcement).
-- [ ] **C017** `[clinical]` Build HL7 FHIR R4 Bundle ingestion adapter to prepare for future research collaborations on real registry data (SRQ).
+- [ ] **C015** `[clinical]` Run clinician validation sessions with Swedish rheumatologists to calibrate R1–R8 thresholds, per-drug lab monitoring intervals, and alert fatigue.
+- [ ] **C016** `[clinical]` Add Playwright E2E smoke suite against the live Docker Compose stack (`http://localhost:3200`).
+- [ ] **C017** `[platform]` Deploy research prototype to `clinical.savel.ai` (Dokploy, EU hosting, TLS, TOTP MFA enforcement).
+- [ ] **C018** `[clinical]` Build HL7 FHIR R4 Bundle ingestion adapter to prepare for future research collaborations on real registry data (SRQ).

@@ -3,7 +3,6 @@ import { headers } from 'next/headers';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import { Providers } from '@/app/providers';
 import { TZ_COOKIE } from '@/lib/datetime';
-import { PrototypeBanner } from '@/components/prototype-banner';
 import './globals.css';
 
 const sans = Plus_Jakarta_Sans({ subsets: ['latin'], display: 'swap', variable: '--font-jakarta' });
@@ -26,7 +25,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body className="min-h-screen font-sans">
-        <PrototypeBanner />
         <Providers nonce={nonce}>{children}</Providers>
       </body>
     </html>

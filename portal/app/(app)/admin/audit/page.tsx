@@ -23,7 +23,8 @@ export default async function AdminAuditPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Governance: Audit Log & LLM Metering"
+        crumbs={[{ label: 'Admin', href: '/admin' }, { label: 'Audit Log' }]}
+        title="Audit Log & LLM Metering"
         subtitle="Append-only audit trail of clinician flag actions, evaluations, and model-agnostic LMGuard calls (Section 4.8)."
       />
 
