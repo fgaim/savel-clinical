@@ -42,7 +42,7 @@ export default async function DemoPersonas() {
         {current ? null : allowed ? (
           <form action={switchPersona}>
             <input type="hidden" name="userId" value={a.id} />
-            <SubmitButton className="btn shrink-0" pendingText="Switching…">View as<ArrowRight className="h-4 w-4" /></SubmitButton>
+            <SubmitButton className="btn shrink-0" pendingText="Loading…">Load<ArrowRight className="h-4 w-4" /></SubmitButton>
           </form>
         ) : (
           <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground" title="Above your own role"><Lock className="h-3.5 w-3.5" />Above your role</span>
@@ -77,7 +77,7 @@ export default async function DemoPersonas() {
             <ul className="list-disc space-y-1.5 pl-4 text-muted-foreground">
               <li>Only signed-in staff see this page; the sign-in page lists no accounts.</li>
               <li>Persona accounts have no password and can only be reached from here.</li>
-              <li>You can view as roles up to your own; the patient persona is open to all staff.</li>
+              <li>You can load roles up to your own; the patient persona is open to all staff.</li>
               <li>Actions you take while viewing as a persona are made as that persona.</li>
             </ul>
           </aside>
