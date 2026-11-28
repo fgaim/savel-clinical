@@ -46,7 +46,7 @@ function withSecurity(req: NextRequest, res?: NextResponse): NextResponse {
   return out;
 }
 
-export default auth((req) => {
+const handler = auth((req) => {
   const { pathname } = req.nextUrl;
   if (PUBLIC.some((r) => r.test(pathname))) return withSecurity(req);
   if (!req.auth?.user) {
@@ -55,5 +55,21 @@ export default auth((req) => {
   }
   return withSecurity(req);
 });
+
+/**
+ * Auth.js refreshes the session cookie on every request it sees. On a server-action POST that
+ * itself rewrites the session (a demo persona switch, lib/demo.ts), that refresh carries the
+ * *incoming* token and would overwrite the action's new cookie, so it is dropped there; the next
+ * page load refreshes as usual.
+ */
+export default async function proxy(req: NextRequest, ev: Parameters<typeof handler>[1]) {
+  const res = (await handler(req, ev)) as NextResponse | undefined;
+  if (!res || !req.headers.has('next-action')) return res;
+  const cookies = res.headers.getSetCookie();
+  if (!cookies.some((c) => c.includes('session-token'))) return res;
+  res.headers.delete('set-cookie');
+  for (const c of cookies) if (!c.includes('session-token')) res.headers.append('set-cookie', c);
+  return res;
+}
 
 export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };

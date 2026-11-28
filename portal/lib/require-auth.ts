@@ -5,18 +5,26 @@ import { datePrefs, TZ_COOKIE, type DatePrefs } from '@/lib/datetime';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { roleHas } from '@/lib/roles';
+import { config } from '@/lib/config';
 import type { Role } from '@/generated/prisma/client';
 
 /** Per-request cached session + DB status lookup so Layout and Page share a single query. */
 const activeSessionUser = cache(async () => {
   const session = await auth();
-  if (!session?.user?.id) return { state: 'unauthenticated' as const, user: null };
+  if (!session?.user?.id) return { state: 'unauthenticated' as const, user: null, demo: null };
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: { id: true, email: true, name: true, title: true, image: true, role: true, status: true, timezone: true, dateFormat: true, timeFormat: true, locale: true, patientId: true },
   });
-  if (!user || user.status !== 'ACTIVE') return { state: 'expired' as const, user: null };
-  return { state: 'active' as const, user };
+  if (!user || user.status !== 'ACTIVE') return { state: 'expired' as const, user: null, demo: null };
+  // Demoing as a persona: the real account must still be active, and the shell shows who is behind it.
+  let demo: { realId: string; realName: string; realRole: Role; until: number } | null = null;
+  if (session.user.realId) {
+    const real = await prisma.user.findUnique({ where: { id: session.user.realId }, select: { name: true, email: true, role: true, status: true } });
+    if (!real || real.status !== 'ACTIVE') return { state: 'expired' as const, user: null, demo: null };
+    demo = { realId: session.user.realId, realName: real.name ?? real.email, realRole: real.role, until: session.user.demoUntil ?? 0 };
+  }
+  return { state: 'active' as const, user, demo };
 });
 
 /** `ANY`: any active account, patient or staff. Otherwise the lowest role allowed (lib/roles.ts). */
@@ -47,6 +55,22 @@ export async function currentUser() {
   const res = await activeSessionUser();
   return res.state === 'active' ? res.user : null;
 }
+
+/**
+ * Demo persona state for the app shell: whether the Demo personas page is offered (signed-in
+ * staff, or anyone currently demoing), and who is really signed in while acting as a persona.
+ */
+export async function demoShell(): Promise<DemoShell> {
+  const res = await activeSessionUser();
+  if (res.state !== 'active' || !res.user) return { available: false, realRole: null, acting: null };
+  const on = config.demoPersonas();
+  return {
+    available: !!res.demo || (on && res.user.role !== 'PATIENT'),
+    realRole: res.demo?.realRole ?? res.user.role,
+    acting: res.demo ? { realName: res.demo.realName, until: res.demo.until } : null,
+  };
+}
+export type DemoShell = { available: boolean; realRole: Role | null; acting: { realName: string; until: number } | null };
 
 /** The signed-in person's date and time preferences; "automatic" uses the zone the browser reported. */
 export const currentDatePrefs = cache(async (): Promise<DatePrefs> => {

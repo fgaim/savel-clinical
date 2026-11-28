@@ -12,7 +12,8 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { validTimeZone } from '@/lib/datetime';
 import { prisma } from '@/lib/prisma';
-import { signOut } from '@/lib/auth';
+import { signOut, updateSession } from '@/lib/auth';
+import type { DemoRequest } from '@/lib/demo';
 import { requireAuth } from '@/lib/require-auth';
 import { invalidateShellCache } from '@/lib/shell';
 import { promptDef, checkOverride, clearPromptCache } from '@/lib/prompts';
@@ -440,4 +441,19 @@ export async function retryFailedJobs(formData: FormData) {
     await audit(user.id, 'job.retry_all', undefined, { queue: key, n });
   }
   redirect(`/admin/jobs?retried=${n}`);
+}
+
+/** Demo personas (lib/demo.ts): act as a synthetic account, or return to yourself. Validated in the jwt callback. */
+export async function switchPersona(formData: FormData) {
+  await requireAuth('ANY');
+  const userId = String(formData.get('userId') ?? '');
+  await updateSession({ demo: { op: 'switch', userId } } satisfies DemoRequest as never);
+  invalidateShellCache();
+  redirect('/start');
+}
+
+export async function returnFromPersona() {
+  await requireAuth('ANY');
+  await updateSession({ demo: { op: 'return' } } satisfies DemoRequest as never);
+  redirect('/demo');
 }

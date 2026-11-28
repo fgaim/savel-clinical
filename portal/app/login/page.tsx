@@ -2,16 +2,11 @@ import Link from 'next/link';
 import { AuthError } from 'next-auth';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { ShieldCheck, ArrowLeft, KeyRound, ListChecks, Quote, Scale, Stethoscope, HeartPulse, UserCog, ClipboardCheck, ArrowRight } from 'lucide-react';
+import { ShieldCheck, ArrowLeft, KeyRound, ListChecks, Quote } from 'lucide-react';
 import { signIn, checkPassword } from '@/lib/auth';
 import { issueTicket } from '@/lib/login-ticket';
-import { config } from '@/lib/config';
-import { prisma } from '@/lib/prisma';
 import { currentUser, homeFor } from '@/lib/require-auth';
 import { Logo, Wordmark } from '@/components/logo';
-import { SubmitButton } from '@/components/submit-button';
-import { CARE_TEAM } from '@/clinical/types';
-import { demoPassword } from '@/clinical/data/cohort';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Sign in' };
@@ -51,21 +46,6 @@ async function codeStep(formData: FormData) {
   }
 }
 
-/** One-click sign-in as a synthetic demo account (on only while CLINICAL_DEMO_PERSONAS is true). */
-async function personaSignIn(formData: FormData) {
-  'use server';
-  if (!config.demoPersonas()) redirect('/login');
-  const email = String(formData.get('email') ?? '');
-  const allowed = [...CARE_TEAM.map((m) => m.email), 'patient@clinical.savel.ai'];
-  if (!allowed.includes(email)) redirect('/login');
-  try {
-    await signIn('credentials', { email, password: demoPassword(), redirectTo: '/start' });
-  } catch (e) {
-    if (e instanceof AuthError) redirect('/login?error=persona');
-    throw e;
-  }
-}
-
 const ERRORS: Record<string, string> = {
   invalid: 'That email and password don’t match.',
   code: 'That code didn’t work. Use the current code from your authenticator app.',
@@ -73,24 +53,13 @@ const ERRORS: Record<string, string> = {
   rate: 'Too many attempts. Wait a few minutes and try again.',
   SessionExpired: 'Your session ended. Sign in again.',
   CredentialsSignin: 'That email and password don’t match.',
-  persona: 'That demo account is not available. Has the cohort been seeded?',
 };
-
-const PERSONAS = [
-  { email: 'astrid.lindholm@clinical.savel.ai', icon: Stethoscope, who: 'Dr. Astrid Lindholm', what: 'Rheumatologist · today’s clinic, worklist, briefs' },
-  { email: 'lena.berg@clinical.savel.ai', icon: ClipboardCheck, who: 'Lena Berg', what: 'Specialist nurse · safety labs and patient-reported data' },
-  { email: 'helena.engstrom@clinical.savel.ai', icon: Scale, who: 'Dr. Helena Engström', what: 'Clinical lead · approves rule versions' },
-  { email: 'jonas.ek@clinical.savel.ai', icon: UserCog, who: 'Jonas Ek', what: 'Admin · models, prompts, data, audit' },
-  { email: 'patient@clinical.savel.ai', icon: HeartPulse, who: 'Patient', what: 'Patient portal · own timeline and questionnaires' },
-];
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; set?: string; step?: string; email?: string }> }) {
   const sp = await searchParams;
   const me = await currentUser();
   if (me && !sp.error) redirect(homeFor(me.role));
   const codeStepActive = sp.step === 'code' && !!(await cookies()).get(TICKET);
-  const demo = config.demoPersonas();
-  const patient = demo ? await prisma.user.findUnique({ where: { email: 'patient@clinical.savel.ai' }, select: { name: true } }) : null;
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       <section className="relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-between lg:p-12">
@@ -143,30 +112,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
                 </div>
                 {sp.set && <p className="rounded-lg bg-primary/10 px-3 py-2 text-sm">Password set. Sign in to continue.</p>}
                 {sp.error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{ERRORS[sp.error] ?? 'Sign-in failed.'}</p>}
-                <input className="input h-11" type="email" name="email" required autoComplete="email" placeholder="Email" aria-label="Email" defaultValue={sp.email} autoFocus={!sp.email && !demo} />
+                <input className="input h-11" type="email" name="email" required autoComplete="email" placeholder="Email" aria-label="Email" defaultValue={sp.email} autoFocus={!sp.email} />
                 <input className="input h-11" type="password" name="password" required autoComplete="current-password" placeholder="Password" aria-label="Password" autoFocus={!!sp.email} />
                 <button className="btn btn-primary h-11 w-full" type="submit">Continue</button>
               </form>
             )}
           </div>
-          {demo && !codeStepActive && (
-            <div className="mt-6">
-              <div className="mb-2 flex items-center gap-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase"><span className="h-px flex-1 bg-border" />Explore as a demo persona<span className="h-px flex-1 bg-border" /></div>
-              <div className="grid gap-2">
-                {PERSONAS.map((p) => (
-                  <form key={p.email} action={personaSignIn}>
-                    <input type="hidden" name="email" value={p.email} />
-                    <SubmitButton className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 text-left transition-all hover:border-primary/40 hover:shadow-sm" pendingText="Signing in…">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-teal-500/15 to-sky-500/15 text-primary"><p.icon className="h-4 w-4" /></span>
-                      <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{p.email.startsWith('patient') && patient?.name ? `${patient.name} (patient)` : p.who}</span><span className="block truncate text-xs text-muted-foreground">{p.what}</span></span>
-                      <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                    </SubmitButton>
-                  </form>
-                ))}
-              </div>
-              <p className="mt-3 text-center text-xs text-muted-foreground">Synthetic accounts and synthetic patients. Not for clinical use.</p>
-            </div>
-          )}
         </div>
       </section>
     </main>

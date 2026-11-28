@@ -39,6 +39,12 @@ export const config = {
     weeklyBriefCron: () => env('CLINICAL_WEEKLY_BRIEF_CRON', '0 6 * * 1'),
     rulesCron: () => env('CLINICAL_RULES_CRON', '0 2 * * *'),
   },
-  /** Demo personas on the sign-in page (one click, synthetic accounts). Off in real deployments. */
+  /**
+   * Demo personas: signed-in staff may temporarily act as a synthetic account (Demo personas page,
+   * lib/demo.ts). Never offered before sign-in. Off in real deployments.
+   */
   demoPersonas: () => env('CLINICAL_DEMO_PERSONAS', 'true') === 'true',
+  /** Accounts on this email domain are synthetic demo personas (except the configured first admin). */
+  demoDomain: () => env('CLINICAL_DEMO_DOMAIN', 'clinical.savel.ai').toLowerCase(),
+  adminEmail: () => env('CLINICAL_ADMIN_EMAIL', '').toLowerCase(),
 };

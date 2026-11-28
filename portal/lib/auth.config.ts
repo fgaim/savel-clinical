@@ -23,6 +23,17 @@ export const authConfig = {
       if (user) {
         token.id = user.id;
         token.role = (user as { role: string }).role;
+        delete token.realId;
+        delete token.realRole;
+        delete token.demoUntil;
+      }
+      // A demo persona switch (lib/demo.ts) lapses on its own: back to the real account.
+      if (token.realId && (!token.demoUntil || Date.now() > token.demoUntil)) {
+        token.id = token.realId;
+        token.role = token.realRole;
+        delete token.realId;
+        delete token.realRole;
+        delete token.demoUntil;
       }
       return token;
     },
@@ -30,6 +41,10 @@ export const authConfig = {
       if (session.user) {
         session.user.id = token.id as string;
         session.user.role = token.role as string;
+        if (token.realId) {
+          session.user.realId = token.realId;
+          session.user.demoUntil = token.demoUntil;
+        }
       }
       return session;
     },

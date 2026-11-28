@@ -8,6 +8,7 @@ import { audit } from '@/lib/audit';
 import { decryptSecret, verifyTotp } from '@/lib/mfa';
 import { redeemTicket } from '@/lib/login-ticket';
 import { RATE_LIMITS, hit } from '@/lib/rate-limit';
+import { applyDemoRequest } from '@/lib/demo';
 import type { User } from '@/generated/prisma/client';
 
 /**
@@ -35,9 +36,17 @@ async function done(user: User) {
   return { id: user.id, email: user.email, name: user.name, role: user.role };
 }
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+export const { handlers, auth, signIn, signOut, unstable_update: updateSession } = NextAuth({
   ...authConfig,
   trustHost: true,
+  callbacks: {
+    ...authConfig.callbacks,
+    // Node-side only: a session update may ask for a demo persona switch (validated in lib/demo.ts).
+    async jwt(params) {
+      const token = await authConfig.callbacks.jwt(params);
+      return params.trigger === 'update' ? applyDemoRequest(token, params.session) : token;
+    },
+  },
   providers: [
     Credentials({
       credentials: { email: {}, password: {}, ticket: {}, code: {} },

@@ -6,11 +6,13 @@ import { useState, useRef, useEffect, Fragment } from 'react';
 import {
   LayoutDashboard, Users, BookOpen, Shield, PanelLeftClose, PanelLeftOpen, X, Menu, Settings, LogOut, ChevronUp, Triangle, UserRound,
   LifeBuoy, SlidersHorizontal, Database, Gauge, ScrollText, FlaskConical, ArrowLeft, Bell, MessageSquareText, MessagesSquare, CalendarClock,
-  Activity, CalendarCheck2, ListTodo, Scale, ChartColumnBig, Newspaper, HeartPulse, ClipboardList, NotebookPen, CalendarDays, Search, type LucideIcon,
+  Activity, CalendarCheck2, ListTodo, Scale, ChartColumnBig, Newspaper, HeartPulse, ClipboardList, NotebookPen, CalendarDays, Search, VenetianMask, Undo2, type LucideIcon,
 } from 'lucide-react';
 import { ThemeMenu } from '@/components/theme-picker';
 import { Logo, Wordmark } from '@/components/logo';
 import { Avatar } from '@/components/avatar';
+import { useDatePrefs } from '@/components/when';
+import { formatTime } from '@/lib/datetime';
 import { CommandPalette, useCommandPalette } from '@/components/command-palette';
 
 /** `hidden`: sidebar hrefs an admin hid (Configuration → Features). */
@@ -169,9 +171,28 @@ function UserMenu({ user, collapsed, version, logout }: { user: ShellUser; colla
 const ROLE_NAMES: Record<string, string> = { PATIENT: 'Patient', NURSE: 'Specialist nurse', CLINICIAN: 'Rheumatologist', CLINICAL_LEAD: 'Clinical lead', ADMIN: 'Admin' };
 const roleName = (r: string) => ROLE_NAMES[r] ?? r;
 
-export function AppShell({ children, user, isAdmin, area, counts, initialCollapsed, initialFolded, version, logout }: {
+export type ShellDemo = { available: boolean; realRole?: string | null; acting: { realName: string; until: number } | null };
+
+/** While demoing as a persona: who is really signed in, and one click back. */
+function DemoBanner({ user, acting, demoReturn }: { user: ShellUser; acting: NonNullable<ShellDemo['acting']>; demoReturn: () => Promise<void> }) {
+  const until = formatTime(new Date(acting.until), useDatePrefs());
+  return (
+    <div className="sticky top-0 z-30 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-amber-500/30 bg-amber-50 px-4 py-2 text-sm text-amber-950 md:px-8 dark:bg-amber-950/40 dark:text-amber-100">
+      <VenetianMask className="h-4 w-4 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="font-semibold">Demo persona:</span> you are viewing as <span className="font-medium">{user.name ?? user.email}</span> ({roleName(user.role)}). Signed in as {acting.realName}; switches back automatically at {until}.
+      </span>
+      <form action={demoReturn}>
+        <button className="inline-flex items-center gap-1.5 rounded-md border border-amber-600/30 bg-white/70 px-2.5 py-1 text-xs font-medium hover:bg-white dark:bg-white/10 dark:hover:bg-white/20"><Undo2 className="h-3.5 w-3.5" />Return to {acting.realName}</button>
+      </form>
+    </div>
+  );
+}
+
+export function AppShell({ children, user, isAdmin, area, counts, initialCollapsed, initialFolded, version, logout, demo, demoReturn }: {
   children: React.ReactNode; user: ShellUser; isAdmin: boolean; area: ShellArea; counts: NavCounts;
   initialCollapsed: boolean; initialFolded: string[]; version: string; logout: () => Promise<void>;
+  demo?: ShellDemo; demoReturn?: () => Promise<void>;
 }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(initialCollapsed);
@@ -249,6 +270,7 @@ export function AppShell({ children, user, isAdmin, area, counts, initialCollaps
             );
           })}
           <div className="mx-1 my-3 border-t border-border" />
+          {demo?.available && <NavLink item={{ href: '/demo', label: 'Demo personas', icon: VenetianMask }} collapsed={c} active={optimisticPath === '/demo'} pending={isPending({ href: '/demo', label: '', icon: VenetianMask })} onNavigate={() => navigateTo('/demo')} />}
           {area === 'admin'
             ? <NavLink item={{ href: '/today', label: 'Back to clinic', icon: ArrowLeft }} collapsed={c} active={false} onNavigate={() => navigateTo('/today')} />
             : isAdmin && <NavLink item={{ href: '/admin', label: 'Admin Area', icon: Shield }} collapsed={c} active={false} onNavigate={() => navigateTo('/admin')} />}
@@ -265,6 +287,7 @@ export function AppShell({ children, user, isAdmin, area, counts, initialCollaps
             {counts.notifications > 0 && <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-primary" aria-hidden />}
           </Link>
         </div>
+        {demo?.acting && demoReturn && <DemoBanner user={user} acting={demo.acting} demoReturn={demoReturn} />}
         <main className="max-w-[96rem] px-4 py-6 md:px-8">{children}</main>
       </div>
       {area !== 'patient' && <CommandPalette open={palette.isOpen} onOpenChange={palette.setOpen} />}
