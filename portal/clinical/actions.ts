@@ -270,7 +270,7 @@ export async function decideRuleSet(formData: FormData) {
   } else {
     await prisma.$transaction([
       prisma.ruleSet.updateMany({ where: { status: 'ACTIVE' }, data: { status: 'RETIRED' } }),
-      prisma.ruleSet.update({ where: { id }, data: { status: 'ACTIVE', clinicallyValidated: true, approverId: user.id, decidedAt: new Date(), activatedAt: new Date(), reviewNote: note } }),
+      prisma.ruleSet.update({ where: { id }, data: { status: 'ACTIVE', clinicallyValidated: user.role === 'CLINICAL_LEAD', approverId: user.id, decidedAt: new Date(), activatedAt: new Date(), reviewNote: note } }),
     ]);
     clearActiveRulesetCache();
     await enqueueRules({ reason: `ruleset ${rs.version} activated` });
