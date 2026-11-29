@@ -27,10 +27,10 @@ export type SettingDef = {
 
 export const SETTINGS: SettingDef[] = [
   // Models: every call goes through LMGuard; each clinical task can have its own model.
-  { key: 'llm.primary', group: 'Models', label: 'Primary model', help: 'Used for every task unless a task has its own model below.', kind: 'model', env: 'CLINICAL_LLM_MODEL_PRIMARY', default: 'glm-5.3-flash' },
-  { key: 'llm.secondary', group: 'Models', label: 'Secondary model', help: 'Fallback when the primary is rate-limited or down.', kind: 'model', env: 'CLINICAL_LLM_MODEL_FALLBACK', default: 'deepseek-v4-flash' },
+  { key: 'llm.primary', group: 'Models', label: 'Primary model', help: 'Used for every task unless a task has its own model below.', kind: 'model', env: 'CLINICAL_LLM_MODEL_PRIMARY', default: 'gpt-6-luna-pro' },
+  { key: 'llm.secondary', group: 'Models', label: 'Secondary model', help: 'Fallback when the primary is rate-limited or down.', kind: 'model', env: 'CLINICAL_LLM_MODEL_FALLBACK', default: 'glm-5.3-flash' },
   { key: 'llm.model.extraction', group: 'Models', label: 'Note extraction model', help: 'Reads clinical notes into structured facts with source spans (high volume: one call per note). Blank uses the primary.', kind: 'model-optional', default: '' },
-  { key: 'llm.model.summary', group: 'Models', label: 'Pre-visit summary model', help: 'Writes the one-page pre-visit brief from timeline data and active flags. Blank uses the writing model.', kind: 'model-optional', env: 'CLINICAL_LLM_MODEL_WRITER', default: '' },
+  { key: 'llm.model.summary', group: 'Models', label: 'Pre-visit summary model', help: 'Writes the one-page pre-visit brief from timeline data and active flags. Blank uses the primary.', kind: 'model-optional', default: '' },
   { key: 'llm.model.explanation', group: 'Models', label: 'Flag explanation model', help: 'Explains a flag in plain language from its record and citation. Blank uses the summary model.', kind: 'model-optional', default: '' },
   { key: 'llm.model.verifier', group: 'Models', label: 'Claim-verifier model', help: 'Checks every sentence of a summary or explanation against its sources and drops unsupported claims. Blank uses the primary.', kind: 'model-optional', default: '' },
   { key: 'llm.model.chat', group: 'Models', label: 'Assistant model', help: 'The clinical assistant: it searches the patient record and the knowledge base with tools, so choose a model that handles tool calls well. Blank uses the summary model.', kind: 'model-optional', default: '' },
@@ -100,7 +100,7 @@ export function validate(def: SettingDef, raw: FormDataEntryValue | null, models
   if (def.kind === 'boolean') return raw === 'on' || raw === 'true';
   const v = String(raw ?? '').trim();
   if (def.kind === 'model' && !models.includes(v)) throw new Error(`${def.label}: choose a model LMGuard serves`);
-  if (def.kind === 'model-optional' && v && !models.includes(v)) throw new Error(`${def.label}: choose a model LMGuard serves`);
+  if (def.kind === 'model-optional' && v && v !== SECONDARY_MODEL_CHOICE && !models.includes(v)) throw new Error(`${def.label}: choose a model LMGuard serves`);
   if (def.kind === 'cron' && !CRON.test(v)) throw new Error(`${def.label}: expected five cron fields`);
   if (def.kind === 'string' && !v) throw new Error(`${def.label}: required`);
   if (def.kind === 'number') {
@@ -138,7 +138,24 @@ export type ModelTask = 'extraction' | 'summary' | 'explanation' | 'verifier' | 
  */
 export const PARENT_TASK: Partial<Record<ModelTask, ModelTask>> = { explanation: 'summary', chat: 'summary', brief: 'summary' };
 
-/** Models for a task: the task's own model (if set), its parent task's, then primary, then secondary. */
+/**
+ * A task routed to the secondary model (savel-core SECONDARY_MODEL_CHOICE). Stored as a reference,
+ * not the model's name, so the task follows whatever the secondary is set to, as blank follows the primary.
+ */
+export const SECONDARY_MODEL_CHOICE = '@secondary';
+
+/**
+ * The models a task tries, in order. Its own choice, else its parent task's; blank means the primary.
+ * A model is followed by the primary and then the secondary; the secondary choice runs on the
+ * secondary and falls back to the primary (or is the primary when no secondary is set).
+ */
+export function resolveModelChain(own: string, inherited: string, primary: string, secondary: string): string[] {
+  const choice = own || inherited;
+  const chain = choice === SECONDARY_MODEL_CHOICE ? [secondary, primary] : [choice, primary, secondary];
+  return [...new Set(chain.filter(Boolean))];
+}
+
+/** Models for a task, from Admin → Configuration → Models (resolveModelChain). */
 export async function modelChain(task?: ModelTask): Promise<string[]> {
   const parent = task ? PARENT_TASK[task] : undefined;
   const [own, inherited, primary, secondary] = await Promise.all([
@@ -147,5 +164,5 @@ export async function modelChain(task?: ModelTask): Promise<string[]> {
     getSetting<string>('llm.primary'),
     getSetting<string>('llm.secondary'),
   ]);
-  return [...new Set([own || inherited, primary, secondary].filter(Boolean))];
+  return resolveModelChain(own ?? '', inherited ?? '', primary ?? '', secondary ?? '');
 }

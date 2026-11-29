@@ -25,9 +25,8 @@ export const config = {
     enabled: () => env('CLINICAL_LLM_ENABLED', 'true') === 'true',
     apiUrl: () => env('CLINICAL_LLM_API_URL', 'http://localhost:9291/v1'),
     apiKey: () => env('CLINICAL_LLM_API_KEY', ''),
-    primaryModel: () => env('CLINICAL_LLM_MODEL_PRIMARY', 'glm-5.3-flash'),
-    writerModel: () => env('CLINICAL_LLM_MODEL_WRITER', 'glm-5.2'),
-    fallbackModel: () => env('CLINICAL_LLM_MODEL_FALLBACK', 'deepseek-v4-flash'),
+    primaryModel: () => env('CLINICAL_LLM_MODEL_PRIMARY', 'gpt-6-luna-pro'),
+    fallbackModel: () => env('CLINICAL_LLM_MODEL_FALLBACK', 'glm-5.3-flash'),
     /** LMGuard admin API (global spend). The master key can read it. */
     adminKey: () => env('LITELLM_MASTER_KEY', env('CLINICAL_LLM_API_KEY', '')),
   },

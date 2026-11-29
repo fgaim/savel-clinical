@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Bot, Workflow, Mail, RotateCcw, Info, ToggleRight, Wallet, Stethoscope, HardDrive } from 'lucide-react';
-import { PARENT_TASK, describeSettings, type ModelTask } from '@/lib/settings';
+import { PARENT_TASK, SECONDARY_MODEL_CHOICE, describeSettings, type ModelTask } from '@/lib/settings';
 import { availableModels, globalSpend } from '@/lib/spend';
 import { budgetState } from '@/lib/budget';
 import { configGroupBySlug } from '@/lib/config-groups';
@@ -16,9 +16,9 @@ const TASK_NAME: Partial<Record<ModelTask, string>> = { summary: 'pre-visit summ
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
 /** What a blank task model falls back to: the task it split from, else the primary. */
-function blankModel(key: string): string {
+function blankModel(key: string, primary: string): string {
   const parent = PARENT_TASK[key.replace('llm.model.', '') as ModelTask];
-  return parent ? `Use the ${TASK_NAME[parent]} model` : 'Use the primary model';
+  return parent ? `Use the ${TASK_NAME[parent]} model` : `Use the primary model${primary ? ` (${primary})` : ''}`;
 }
 
 export default async function ConfigGroupPage({ params, searchParams }: { params: Promise<{ group: string }>; searchParams: Promise<{ saved?: string; error?: string }> }) {
@@ -35,6 +35,8 @@ export default async function ConfigGroupPage({ params, searchParams }: { params
     isBudget ? budgetState() : Promise.resolve(null),
   ]);
   const defs = settings.filter((s) => s.group === g.id);
+  const named = (k: string) => String(settings.find((s) => s.key === k)?.value ?? '');
+  const [primary, secondary] = [named('llm.primary'), named('llm.secondary')];
   return (
     <>
       {sp.saved && <Toast>{sp.saved === 'reset' ? 'Setting reset to its default.' : 'Saved.'}</Toast>}
@@ -81,8 +83,9 @@ export default async function ConfigGroupPage({ params, searchParams }: { params
                     <label className="inline-flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" name={d.key} defaultChecked={d.value === true} className="h-4 w-4 accent-[var(--primary)]" />{d.key.startsWith('features.') ? 'Add to sidebar' : 'Enabled'}</label>
                   ) : d.kind === 'model' || d.kind === 'model-optional' ? (
                     <select className="input" name={d.key} defaultValue={String(d.value)} disabled={!models.length}>
-                      {d.kind === 'model-optional' && <option value="">{blankModel(d.key)}</option>}
-                      {[...new Set([...models, ...(d.value ? [String(d.value)] : [])])].map((m) => <option key={m} value={m}>{m}{!models.includes(m) ? ' (unavailable)' : ''}</option>)}
+                      {d.kind === 'model-optional' && <option value="">{blankModel(d.key, primary)}</option>}
+                      {d.kind === 'model-optional' && (secondary || d.value === SECONDARY_MODEL_CHOICE) && <option value={SECONDARY_MODEL_CHOICE}>Use the secondary model{secondary ? ` (${secondary})` : ' (not set: uses the primary)'}</option>}
+                      {[...new Set([...models, ...(d.value && d.value !== SECONDARY_MODEL_CHOICE ? [String(d.value)] : [])])].map((m) => <option key={m} value={m}>{m}{!models.includes(m) ? ' (unavailable)' : ''}</option>)}
                     </select>
                   ) : d.kind === 'number' ? (
                     <label className="flex items-center gap-2 text-sm">

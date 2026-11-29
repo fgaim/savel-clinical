@@ -1,5 +1,5 @@
 # =============================================================================
-# LMGuard (erena.fyi) - LiteLLM proxy
+# LMGuard (Savel Clinical) - LiteLLM proxy
 # All LLM traffic goes through here: usage tracking, budget cap, response cache.
 # Adapted from savel-core/lmguard. Model ceilings are stated explicitly (see the
 # note in savel-core about T949: unstated caps silently truncate long output).
@@ -12,7 +12,7 @@ general_settings:
   store_prompts_in_spend_logs: false
 
 model_list:
-  # Triage: cheap, high volume, batched. Reasoning is mandatory on this model;
+  # Secondary (fallback) and high-volume work: cheap. Reasoning is mandatory on this model;
   # callers pass reasoning_effort "low" to keep latency and spend down.
   - model_name: glm-5.3-flash
     litellm_params:
@@ -25,8 +25,7 @@ model_list:
       max_input_tokens: 1048576
       max_output_tokens: 131072
 
-  # GPT Luna (T938, moved to GPT-6 Luna in T950). First entry to state its own
-  # ceilings, for the reason now documented once at the top of this section (T949).
+  # Primary model for every task unless a task chooses its own.
   - model_name: gpt-6-luna-pro
     litellm_params:
       model: openrouter/openai/gpt-6-luna-pro
@@ -72,18 +71,6 @@ model_list:
       output_cost_per_token: 0.000005
       max_input_tokens: 1050000
       max_output_tokens: 128000
-
-  # Writer: daily/weekly briefs, rebuttal drafts.
-  - model_name: glm-5.2
-    litellm_params:
-      model: openrouter/z-ai/glm-5.2
-      api_base: https://openrouter.ai/api/v1
-      drop_params: True
-    model_info:
-      input_cost_per_token: 0.00000091
-      output_cost_per_token: 0.0000029
-      max_input_tokens: 1048576
-      max_output_tokens: 262144
 
   # Fallbacks
   - model_name: deepseek-v4-flash
