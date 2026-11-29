@@ -29,7 +29,7 @@ export default async function AdminDashboard() {
   const m = (lastEval?.metrics ?? {}) as { rules?: { macroPrecision: number; macroRecall: number } };
   const cards = [
     { href: '/admin/config/models', icon: SlidersHorizontal, title: 'Models & features', text: 'Which model does each clinical task, which modules are on, budgets and demo mode.' },
-    { href: '/admin/users', icon: Users, title: 'People', text: 'Invite staff and patients, set roles, reset passwords and two-factor.' },
+    { href: '/admin/users', icon: Users, title: 'People', text: 'Invite staff, set roles, reset passwords and two-factor. Patients are invited from their record.' },
     { href: '/admin/prompts', icon: MessageSquareText, title: 'Prompts', text: 'Every LLM prompt, its version, and the guardrails locked in code.' },
     { href: '/rules', icon: Scale, title: 'Rules', text: 'Versioned rule sets, backtests and clinical approval (two-person rule).' },
     { href: '/admin/data', icon: Database, title: 'Synthetic data', text: 'Regenerate the cohort, re-anchor it to today, and see what it contains.' },

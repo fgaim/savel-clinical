@@ -10,18 +10,17 @@ import { createLogger } from '@/lib/logger';
 
 const log = createLogger('email');
 
-/** Display name is always erena.fyi; the address must be on a domain verified in Resend. */
+/** The configured sender ("Name <address>"); a bare address is shown as Savel Clinical. The address must be on a domain verified in Resend. */
 async function sender(): Promise<string> {
-  const from = await getSetting<string>('email.from');
-  const addr = from.match(/<([^>]+)>/)?.[1] ?? from;
-  return `erena.fyi <${addr}>`;
+  const from = (await getSetting<string>('email.from')).trim();
+  return /<[^>]+>/.test(from) ? from : `Savel Clinical <${from}>`;
 }
 
 export async function sendEmail(to: string | string[], subject: string, markdown: string, opts: { headers?: Record<string, string> } = {}): Promise<{ sent: boolean; error?: string }> {
   const key = config.email.resendApiKey();
   const recipients = Array.isArray(to) ? to : [to];
   if (!key) {
-    log.info({ to: recipients, subject }, 'email disabled (no ERENA_RESEND_API_KEY); not sent');
+    log.info({ to: recipients, subject }, 'email disabled (no CLINICAL_RESEND_API_KEY); not sent');
     return { sent: false, error: 'email disabled' };
   }
   const html = `<div style="font-family:system-ui,sans-serif;max-width:680px;line-height:1.5">${await marked.parse(markdown)}</div>`;

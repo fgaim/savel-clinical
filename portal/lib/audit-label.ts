@@ -21,8 +21,7 @@ const LABELS: Record<string, string> = {
   'demo.prime': 'Prepared demo content', 'demo.prime_request': 'Asked to prepare demo content', 'demo.switch': 'Loaded a demo persona', 'demo.return': 'Returned from a demo persona', 'demo.switch_refused': 'Was refused a demo persona',
   // Platform
   'config.update': 'Changed settings', 'config.reset': 'Reset a setting', 'prompt.save': 'Changed a prompt', 'prompt.reset': 'Reset a prompt',
-  'schedule.save': 'Changed a schedule', 'schedule.run': 'Ran a scheduled job', 'job.retry': 'Retried a background job', 'job.retry_all': 'Retried failed background jobs',
-  'token.create': 'Created an API token', 'token.revoke': 'Revoked an API token', 'notifications.read': 'Marked notifications read', 'system.rekey': 'Re-keyed records to short IDs',
+  'schedule.save': 'Changed a schedule', 'schedule.run': 'Ran a scheduled job', 'job.retry': 'Retried a background job', 'job.retry_all': 'Retried failed background jobs',  'notifications.read': 'Marked notifications read', 'system.rekey': 'Re-keyed records to short IDs',
   // People
   'user.create': 'Invited someone', 'user.invite_link': 'Sent an invite link', 'user.reset_link': 'Sent a password reset link', 'user.invite_delete': 'Deleted an invite',
   'user.password_set_invite': 'Accepted an invite', 'user.password_set_reset': 'Reset their password', 'user.password_change': 'Changed password',
@@ -30,7 +29,7 @@ const LABELS: Record<string, string> = {
   'user.mfa_enable': 'Turned on two-factor sign-in', 'user.mfa_disable': 'Turned off two-factor sign-in', 'user.mfa_reset': 'Reset someone’s two-factor sign-in',
   'user.name': 'Changed a member’s name', 'user.role': 'Changed a member’s role', 'user.status': 'Activated or deactivated an account', 'user.profile': 'Updated profile',
   'user.photo_set': 'Changed profile photo', 'user.photo_remove': 'Removed profile photo', 'user.datePrefs': 'Changed date & time settings',
-  'user.email_notifications': 'Changed email notifications', 'user.email_briefs': 'Changed brief emails', 'user.email_weekly_brief': 'Changed brief emails',
+  'user.email_notifications': 'Changed email notifications', 'user.email_weekly_brief': 'Changed brief emails',
 };
 
 export function auditLabel(action: string): string {

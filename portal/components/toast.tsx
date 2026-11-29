@@ -98,11 +98,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
 /** Query parameters that only carry a one-time notice; removed once the toast is shown. */
 const NOTICE_PARAMS = [
-  'saved', 'error', 'ran', 'queued', 'done', 'did', 'to', 'prev', 'set', 'published', 'msg',
-  'photoError', 'sent', 'created', 'invited', 'mfa', 'pw', 'regenerating', 'responded',
-  'bulk', 'n', 'started', 'labelling', 'followed', 'retried', 'removed', 'added', 'skipped', 'invalid', 'merged', 'retried',
-  'sending', 'token', 'joined', 'drafting', 'factchecking', 'moved', 'closed', 'voted', 'reopened', 'undone', 'unmerged',
+  // platform
+  'saved', 'error', 'ran', 'queued', 'created', 'invited', 'mfa', 'pw', 'photoError', 'retried', 'set', 'sent',
+  // clinical (rules re-run, assessments, extraction, demo content, cohort shift, patient portal)
+  'rules', 'assessed', 'extracting', 'primed', 'reanchored', 'submitted',
 ];
+// Not here on purpose: state a page waits on (generating, explaining, backtesting), navigation (tab, step) and tokens.
 
 /**
  * Raise a toast from a server-rendered page. Showing it is an effect by nature (a timer and the

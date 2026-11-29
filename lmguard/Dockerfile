@@ -28,17 +28,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user
-RUN useradd --create-home --shell /bin/bash --uid 1000 erena \
-    && mkdir -p /home/erena/.cache/uv \
-    && chown -R erena:erena /app /home/erena/.cache
+RUN useradd --create-home --shell /bin/bash --uid 1000 clinical \
+    && mkdir -p /home/clinical/.cache/uv \
+    && chown -R clinical:clinical /app /home/clinical/.cache
 
-USER erena
+USER clinical
 
-ENV UV_CACHE_DIR=/home/erena/.cache/uv
+ENV UV_CACHE_DIR=/home/clinical/.cache/uv
 
 # Install dependencies
-COPY --chown=erena:erena pyproject.toml uv.lock ./
-RUN --mount=type=cache,target=/home/erena/.cache/uv,uid=1000,gid=1000 \
+COPY --chown=clinical:clinical pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/home/clinical/.cache/uv,uid=1000,gid=1000 \
     uv sync --no-dev --no-install-project
 
 # Generate LiteLLM's internal Prisma client
@@ -46,7 +46,7 @@ RUN SCHEMA=$(find /app/.venv -path "*/litellm/proxy/schema.prisma" -print -quit)
     uv run prisma generate --schema "$SCHEMA"
 
 # Copy configuration and entrypoint
-COPY --chown=erena:erena config.yaml entrypoint.sh ./
+COPY --chown=clinical:clinical config.yaml entrypoint.sh ./
 RUN chmod +x entrypoint.sh
 
 EXPOSE 4000

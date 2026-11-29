@@ -93,13 +93,12 @@ export async function setPasswordWithToken(formData: FormData) {
   redirect('/login?set=1');
 }
 
-/** Daily brief and weekly digest emails are chosen separately (`kind` = daily | weekly). */
+/** The weekly clinic brief by email (on/off). */
 export async function setEmailBriefs(formData: FormData) {
   const user = await requireAuth('NURSE');
   const on = formData.get('on') === '1';
-  const weekly = formData.get('kind') === 'weekly';
-  await prisma.user.update({ where: { id: user.id }, data: weekly ? { emailWeeklyBrief: on } : { emailBriefs: on } });
-  await audit(user.id, weekly ? 'user.email_weekly_brief' : 'user.email_briefs', `user:${user.id}`, { on });
+  await prisma.user.update({ where: { id: user.id }, data: { emailWeeklyBrief: on } });
+  await audit(user.id, 'user.email_weekly_brief', `user:${user.id}`, { on });
   revalidatePath('/settings', 'layout');
 }
 

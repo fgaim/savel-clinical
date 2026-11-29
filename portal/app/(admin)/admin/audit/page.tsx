@@ -17,7 +17,7 @@ export default async function Audit({ searchParams }: { searchParams: Promise<{ 
   ]);
   return (
     <>
-      <PageHeader title="Audit log" subtitle="Every review, capture, entity decision and admin change. Append-only." />
+      <PageHeader title="Audit log" subtitle="Every flag review, record change, rule decision, sign-in and admin change. Append-only." />
       <div className="mb-3 flex justify-end"><ListSearch action="/admin/audit" q={q} placeholder="Search action, target or person" keep={{ actor: sp.actor }} /></div>
       {actor && <p className="mb-3 text-sm">Entries by <span className="font-medium">{actor.name ?? actor.email}</span> · <a className="text-primary hover:underline" href="/admin/audit">everyone</a></p>}
       <div className="panel overflow-x-auto">

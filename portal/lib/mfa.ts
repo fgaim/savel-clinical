@@ -52,7 +52,7 @@ export function newSecret(): string {
 }
 
 export function otpauthUri(secret: string, email: string): string {
-  return `otpauth://totp/${encodeURIComponent(`erena.fyi:${email}`)}?secret=${secret}&issuer=erena.fyi&algorithm=SHA1&digits=6&period=30`;
+  return `otpauth://totp/${encodeURIComponent(`Savel Clinical:${email}`)}?secret=${secret}&issuer=${encodeURIComponent('Savel Clinical')}&algorithm=SHA1&digits=6&period=30`;
 }
 
 function key(): Buffer {

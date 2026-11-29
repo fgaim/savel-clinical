@@ -37,7 +37,6 @@ model User {
   passwordHash       String?
   mfaSecret          String? // TOTP secret, AES-GCM encrypted (lib/mfa.ts)
   mfaEnabled         Boolean     @default(false)
-  emailBriefs        Boolean     @default(false) // opt-in: receive the weekly clinic brief by email
   emailWeeklyBrief   Boolean     @default(false)
   unsubscribeToken   String      @unique @default(dbgenerated("gen_random_uuid()::text"))
   emailNotifications Boolean     @default(false)
@@ -58,7 +57,6 @@ model User {
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt
 
-  apiTokens         ApiToken[]
   auditEntries      AuditLog[]
   comments          Comment[]
   assignments       FlagAssignee[]     @relation("Assignee")
@@ -73,23 +71,6 @@ model User {
   appointments      Appointment[]
   careTeam          Patient[]          @relation("PrimaryClinician")
   savedViews        SavedView[]
-}
-
-/// Personal API token. Only a SHA-256 hash is stored.
-model ApiToken {
-  id         String    @id @default(dbgenerated("short_id('ApiToken'::text, 12)"))
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name       String
-  scope      String    @default("api")
-  prefix     String
-  tokenHash  String    @unique
-  lastUsedAt DateTime?
-  expiresAt  DateTime?
-  revokedAt  DateTime?
-  createdAt  DateTime  @default(now())
-
-  @@index([userId])
 }
 
 enum AuthTokenPurpose {

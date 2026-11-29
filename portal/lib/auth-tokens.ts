@@ -1,9 +1,13 @@
 /** One-time set-password links for invites and resets. */
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { config } from '@/lib/config';
-import { hashToken } from '@/lib/api-tokens';
 import type { AuthTokenPurpose } from '@/generated/prisma/client';
+
+/** Only a SHA-256 hash of a link's token is stored. */
+export function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
 
 const TTL_DAYS: Record<AuthTokenPurpose, number> = { INVITE: 7, RESET: 1 };
 

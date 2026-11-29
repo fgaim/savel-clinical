@@ -21,7 +21,7 @@ function Toggle({ action, on, title, text, kind }: { action: (fd: FormData) => P
 
 export default async function NotificationSettings() {
   const user = await requireAuth('NURSE');
-  const u = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { emailBriefs: true, emailWeeklyBrief: true, emailNotifications: true } });
+  const u = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { emailWeeklyBrief: true, emailNotifications: true } });
   return (
     <>
     <SectionPanel icon={Mail} title="Email" text="Everything appears under Notifications in Savel Clinical. Choose what is also sent to your inbox; each email goes to you alone.">

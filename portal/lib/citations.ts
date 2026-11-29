@@ -12,7 +12,7 @@ export class Citations {
   private refForUrl = new Map<string, string>();
   private labelForRef = new Map<string, string>();
 
-  /** The refs so far, to keep with a conversation and restore on its next turn (Warsay, E191). */
+  /** The refs so far, to keep with a conversation and restore on its next turn (the assistant). */
   entries(): { ref: string; url: string; label: string }[] {
     return [...this.urlForRef.entries()].map(([ref, url]) => ({ ref, url, label: this.labelForRef.get(ref) ?? 'source' }));
   }
@@ -83,6 +83,6 @@ export class Citations {
 }
 
 export const CITATION_RULE =
-  'Cite with Markdown links whose target is the item ref, e.g. [Addis Standard](R12). ' +
+  'Cite with Markdown links whose target is the source ref, e.g. [EULAR 2022 recommendations](R12) or [DAS28-CRP 4.1, 3 March](R3). ' +
   'Link text is always words (the source or subject), never the ref itself. ' +
   'Use only refs that appear in the input; never write URLs.';

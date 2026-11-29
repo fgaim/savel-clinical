@@ -267,15 +267,6 @@ details[open] > summary.disclosure::before { transform: rotate(45deg); }
 @keyframes fade-in-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
 .animate-fade-in-up { animation: fade-in-up 0.6s ease-out both; }
 
-/* Draft editor (E125): TipTap's placeholder. */
-.tiptap p.is-editor-empty:first-child::before {
-  content: attr(data-placeholder);
-  float: left;
-  height: 0;
-  pointer-events: none;
-  color: var(--muted-foreground);
-}
-
 /* Brief pages (app/(app)/briefs/[id]): serif body like the PDF, sans headings with a brand rule. */
 .brief-body .prose { font-size: 0.975rem; line-height: 1.65; }
 .brief-body .prose h2 { font-family: var(--font-sans, inherit); font-size: 1.05rem; margin-top: 1.75rem; padding-bottom: 0.3rem; border-bottom: 1.5px solid var(--brand-teal); }
