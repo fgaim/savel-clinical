@@ -11,3 +11,12 @@ export function labelActiveAt(gt: PatientGroundTruth, ruleId: string, at: Date):
 export function episodesStarting(gt: PatientGroundTruth, ruleId: string, from: Date, to: Date) {
   return (gt.labels ?? []).filter((l) => l.ruleId === ruleId && new Date(l.onsetDate) >= from && new Date(l.onsetDate) < to);
 }
+
+/**
+ * The dates rules are scored at: today and every 28 days back over the past year (13 dates),
+ * pooled. A condition that lasts weeks (R2, R7) has a dozen cases on any one day; pooling over
+ * the year scores it on hundreds, so precision and recall are stable enough to compare versions.
+ */
+export function scoringDates(now: Date, count = 13, stepDays = 28): Date[] {
+  return Array.from({ length: count }, (_, i) => new Date(now.getTime() - i * stepDays * 86_400_000));
+}

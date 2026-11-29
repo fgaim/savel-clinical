@@ -63,7 +63,7 @@ export default async function RuleVersion({ params, searchParams }: { params: Pr
         </div>
 
         <aside className="space-y-6">
-          <SectionPanel icon={FlaskConical} title="Backtest" text="This version against the active one, over the whole cohort today, scored on the synthetic ground truth.">
+          <SectionPanel icon={FlaskConical} title="Backtest" text="This version against the active one over the whole cohort: flags added and removed today; precision and recall on the synthetic ground truth, pooled over 13 dates across the past year.">
             {waiting ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Running over the cohort…</p> : !bt ? (
               <form action={backtestRuleDraft}><input type="hidden" name="id" value={rs.id} /><SubmitButton className="btn" pendingText="Queued…"><FlaskConical className="h-4 w-4" />Run backtest</SubmitButton></form>
             ) : (

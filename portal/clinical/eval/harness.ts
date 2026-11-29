@@ -28,7 +28,7 @@ import { evaluatePatientRules } from '@/clinical/rules/engine';
 import { activeRuleset } from '@/clinical/rules/active';
 import { loadDrugMonitoring } from '@/clinical/config-loader';
 import { snapshotBatches } from '@/clinical/data/snapshot';
-import { labelActiveAt } from '@/clinical/eval/labels';
+import { labelActiveAt, scoringDates } from '@/clinical/eval/labels';
 import { extractFactsLlm, canonicalDrug, detectConflicts } from '@/clinical/extraction/extractor';
 import { loadPatientSnapshot } from '@/clinical/data/snapshot';
 import { BASELINE_MODEL } from '@/clinical/extraction/run';
@@ -57,16 +57,17 @@ async function evalRules(sampleForLead = 300) {
     for (const p of batch) {
       const gt = p.groundTruth!;
       const snap: PatientTimelineSnapshot = { ...p, groundTruth: undefined };
-      const t0 = performance.now();
-      const fired = new Set(evaluatePatientRules(snap, now, config, dm).map((f) => f.ruleId));
-      ms += performance.now() - t0;
-      openNonInfo += [...fired].filter((r) => r !== 'R1').length;
-      for (const r of RULES) {
-        const a = acc.get(r)!;
-        const pos = labelActiveAt(gt, r, now);
-        if (fired.has(r) && pos) a.tp++;
-        else if (fired.has(r)) a.fp++;
-        else if (pos) a.fn++;
+      for (const at of scoringDates(now)) {
+        const t0 = performance.now();
+        const fired = new Set(evaluatePatientRules(snap, at, config, dm).map((f) => f.ruleId));
+        if (at.getTime() === now.getTime()) { ms += performance.now() - t0; openNonInfo += [...fired].filter((r) => r !== 'R1').length; }
+        for (const r of RULES) {
+          const a = acc.get(r)!;
+          const pos = labelActiveAt(gt, r, at);
+          if (fired.has(r) && pos) a.tp++;
+          else if (fired.has(r)) a.fp++;
+          else if (pos) a.fn++;
+        }
       }
       // Lead time: every 14 days over the last year on a sample of patients.
       if (patients < sampleForLead) {
@@ -94,7 +95,7 @@ async function evalRules(sampleForLead = 300) {
   });
   const scored = perRule.filter((m) => m.precision !== null && m.recall !== null);
   return {
-    version, patients, perRule,
+    version, patients, perRule, dates: scoringDates(now).length,
     macroPrecision: r3(scored.reduce((s, m) => s + m.precision!, 0) / Math.max(1, scored.length)),
     macroRecall: r3(scored.reduce((s, m) => s + m.recall!, 0) / Math.max(1, scored.length)),
     msPerPatient: r3(ms / Math.max(1, patients)),

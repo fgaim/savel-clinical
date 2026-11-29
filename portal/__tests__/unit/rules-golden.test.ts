@@ -112,6 +112,26 @@ describe('Golden Rule Tests (R1–R8)', () => {
     expect(evaluatePatientRules(reviewed, REF).some((f) => f.ruleId === 'R4')).toBe(false);
   });
 
+  it('R2 v1.1: active disease at the change and no follow-up assessment by 90 days prompts a response assessment', () => {
+    const med = (ago: number): PatientTimelineSnapshot['medications'] => [{ id: 'm1', drugName: 'adalimumab', drugClass: 'bDMARD', dose: 40, doseUnit: 'mg', frequency: 'every 2 weeks', route: 'sc', startDate: daysAgo(ago), status: 'active' as const, isFullDose: true, source: 'test' }];
+    const das = (id: string, ago: number, v: number) => ({ id, observedAt: daysAgo(ago), category: 'disease_activity' as const, code: 'DAS28-CRP', valueNum: v, unit: 'score', source: 'test', provenance: 'structured' });
+    const r2 = (startAgo: number, observations: PatientTimelineSnapshot['observations']) => evaluatePatientRules(basePatient({ medications: med(startAgo), observations: [...basePatient().observations, ...observations] }), REF).find((f) => f.ruleId === 'R2');
+
+    const unassessed = r2(100, [das('b', 100, 4.6)]);
+    expect(unassessed?.computedValues.basis).toBe('not_assessed');
+    expect(unassessed?.title).toMatch(/not yet assessed/);
+    expect(unassessed?.promptForReview).toMatch(/^Consider response assessment/);
+    expect(unassessed?.triggeringEventIds).toEqual(['m1', 'b']);
+    // Not yet 90 days; or in low activity at the change: nothing to prompt.
+    expect(r2(80, [das('b', 80, 4.6)])).toBeUndefined();
+    expect(r2(100, [das('b', 100, 3.0)])).toBeUndefined();
+    // A second reading inside the change window is not a follow-up: still "not assessed", never "measured".
+    expect(r2(100, [das('b0', 110, 4.6), das('b1', 80, 4.5)])?.computedValues.basis).toBe('not_assessed');
+    // A real follow-up that improved by >= 0.6 clears it; one that did not is the measured basis.
+    expect(r2(100, [das('b', 100, 4.6), das('f', 5, 3.8)])).toBeUndefined();
+    expect(r2(100, [das('b', 100, 4.6), das('f', 5, 4.3)])?.computedValues.basis).toBe('measured');
+  });
+
   it('R3 v1.1: judges the latest visit on DAS28-CRP and CDAI together; a borderline visit needs a previous visit above target', () => {
     const mtx: PatientTimelineSnapshot['medications'] = [{ id: 'm1', drugName: 'methotrexate', drugClass: 'csDMARD', dose: 20, doseUnit: 'mg/wk', frequency: 'weekly', route: 'oral', startDate: daysAgo(210), status: 'active' as const, isFullDose: true, source: 'test' }];
     const visit = (id: string, ago: number, das: number, cdai?: number) => [

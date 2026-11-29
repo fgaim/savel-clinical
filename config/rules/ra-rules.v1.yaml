@@ -4,12 +4,12 @@
 
 ruleset:
   id: ra-longitudinal-monitoring
-  version: "1.1.0-draft"
+  version: "1.2.0-draft"
   validation_status: draft_requires_clinical_validation
   disease: rheumatoid_arthritis
-  last_updated: "2026-11-28"
+  last_updated: "2026-11-29"
   note: "Default cut-offs follow published EULAR/ACR concepts and MUST be validated by a clinical rheumatology expert before any real-world use."
-  change_note: "R3 judges the latest visit on DAS28-CRP and CDAI together and counts a borderline visit only when the previous visit was above target, so one noisy index does not decide alone. R4 tolerates one transient low-activity reading inside a remission run and measures the run in days (150), so one noisy visit no longer resets sustained remission."
+  change_note: "R2 adds a second basis: disease above target at a treatment change and no follow-up assessment 90 days later prompts a response assessment (EULAR treat-to-target: assess within 3 months). A measured follow-up must now be a visit after the change window, not a second baseline reading, and the flag's onset is that visit."
 
 rules:
   - id: R1
@@ -32,22 +32,25 @@ rules:
     prompt_template: "Current disease activity category: {{category}} (latest {{metric}} = {{value}})."
 
   - id: R2
-    version: "1.0.0-draft"
+    version: "1.1.0-draft"
     name: "Treat-to-target: no improvement within 3 months"
     validation_status: draft_requires_clinical_validation
     severity: AMBER
-    description: "No meaningful disease activity improvement within ~3 months of starting or changing DMARD therapy."
+    description: "No meaningful disease activity improvement within ~3 months of starting or changing DMARD therapy: a follow-up DAS28-CRP still above target and less than 0.6 below the baseline at the change; or, with disease above target at the change, no follow-up assessment after 90 days (response not yet assessed)."
     citation_key: EULAR-2022-T2T
     citation_text: "EULAR 2022 update (Smolen et al., Ann Rheum Dis 2023): on insufficient response within 3-6 months of starting therapy, treatment should be adjusted (treat-to-target). Recommendation wording and numbering to be verified against the publication."
     windows:
       min_days_since_change: 75
       max_days_since_change: 180
       baseline_lookback_days: 45
+      unassessed_after_days: 90
     thresholds:
       min_das28_drop: 0.6
       min_cdai_drop: 4.5
       active_das28_gt: 3.2
     prompt_template: "Review treatment: no meaningful improvement detected ~3 months after starting/changing {{drug}} (DAS28-CRP {{baseline}} -> {{current}})."
+    prompt_templates:
+      not_assessed: "Consider response assessment: {{days}} days since starting/changing {{drug}} with DAS28-CRP {{baseline}} at the change, and no follow-up disease-activity assessment since."
 
   - id: R3
     version: "1.1.0-draft"

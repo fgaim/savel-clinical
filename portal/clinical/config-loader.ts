@@ -33,6 +33,8 @@ const RuleDefSchema = z.object({
   thresholds: z.record(z.string(), z.any()).optional(),
   target_drug_classes: z.array(z.string()).optional(),
   prompt_template: z.string(),
+  /** Prompts for a rule's other bases, keyed by basis (e.g. R2 `not_assessed`); `prompt_template` is the main one. */
+  prompt_templates: z.record(z.string(), z.string()).optional(),
 });
 
 export const RulesetSchema = z.object({

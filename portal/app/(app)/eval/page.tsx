@@ -15,7 +15,7 @@ export const metadata = { title: 'Evaluation' };
 
 type Ext = { precision: number | null; recall: number | null; f1: number | null; byType: Record<string, { precision: number | null; recall: number | null }>; notes: number; conflictsPlanted: number; conflictsDetected: number; model?: string };
 type Metrics = {
-  rules: { version: string; patients: number; perRule: RuleMetric[]; macroPrecision: number; macroRecall: number; msPerPatient: number; openFlagsPerPatient: number };
+  rules: { version: string; patients: number; dates?: number; perRule: RuleMetric[]; macroPrecision: number; macroRecall: number; msPerPatient: number; openFlagsPerPatient: number };
   extraction: Record<string, Ext>;
   summaries: { summaries: number; claimsTotal: number; claimsKept: number; claimsDropped: number; sourceLinkedShare: number | null; guardrailPassRate: number | null; llmShare: number | null; verifier: { catchRate?: number | null; plantedFalse?: number; caught?: number; keepRate?: number | null; skipped?: string; error?: string } };
   qa: null | { skipped?: string; questions: number; citationCorrect?: number; supported?: number; abstentionCorrect?: number; unsupported?: number; rows?: { q: string; expect: string; cited: string[]; correct: boolean; answer?: string }[] };
@@ -53,7 +53,7 @@ export default async function Eval({ searchParams }: { searchParams: Promise<{ q
           </div>
 
           <div className="mt-6 grid gap-6 xl:grid-cols-3">
-            <SectionPanel icon={ListChecks} title="Rules against the ground truth" text={`Patient level, today. Lead time: days from labelled onset to the first firing in a 12-month backtest. ${m.rules.msPerPatient} ms per patient; ${m.rules.openFlagsPerPatient} open flags per patient (alert burden).`} className="xl:col-span-2">
+            <SectionPanel icon={ListChecks} title="Rules against the ground truth" text={`${m.rules.dates ? `Each patient scored at ${m.rules.dates} dates over the past year (every 4 weeks), pooled.` : 'Patient level, today.'} Lead time: days from labelled onset to the first firing in a 12-month backtest. ${m.rules.msPerPatient} ms per patient; ${m.rules.openFlagsPerPatient} open flags per patient (alert burden).`} className="xl:col-span-2">
               <EChart label="Precision and recall per rule" height={240} option={{
                 grid: { left: 36, right: 12, top: 30, bottom: 24 }, legend: { top: 0, right: 0 }, tooltip: { trigger: 'axis' },
                 xAxis: { type: 'category', data: m.rules.perRule.map((r) => r.ruleId) }, yAxis: { type: 'value', min: 0, max: 1 },

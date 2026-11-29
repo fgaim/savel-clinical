@@ -18,6 +18,7 @@
  * behaviour (inertia, adherence, taper propensity), not labels. Deterministic per (seed, index,
  * reference date): a 200-patient cohort is the first 200 of the 1,000-patient one.
  */
+import { computeDas28Crp, computeCdai } from '@/clinical/scores';
 import { loadSyntheticConfig, loadDrugMonitoring, type SyntheticCohortConfig, type DrugMonitoringConfig } from '@/clinical/config-loader';
 import { writeNote, type NoteVisit } from '@/clinical/synthetic/notes';
 import { CARE_TEAM, type Archetype, type DrugClass, type GroundTruthLabel, type GroundTruthNoteFact, type PatientTimelineSnapshot, type TimelineAppointment, type TimelineEncounter, type TimelineMedication, type TimelineNote, type TimelineObservation } from '@/clinical/types';
@@ -87,15 +88,7 @@ function clinicSlot(rng: Rng, d: Date): Date {
   return x;
 }
 
-/** DAS28-CRP from its components (CRP in mg/L, patient global 0–100 mm). */
-export function computeDas28Crp(tjc28: number, sjc28: number, crpMgL: number, pgaMm: number): number {
-  return round(0.56 * Math.sqrt(Math.max(0, tjc28)) + 0.28 * Math.sqrt(Math.max(0, sjc28)) + 0.36 * Math.log(Math.max(0, crpMgL) + 1) + 0.014 * clamp(pgaMm, 0, 100) + 0.96, 2);
-}
-
-/** CDAI from its components (patient and evaluator globals in mm, converted to 0–10). */
-export function computeCdai(tjc28: number, sjc28: number, pgaMm: number, egaMm: number): number {
-  return round(tjc28 + sjc28 + pgaMm / 10 + egaMm / 10, 1);
-}
+export { computeDas28Crp, computeCdai };
 
 /** Expected components at activity fraction a (0–1), without noise. */
 const expected = (a: number) => ({ tjc: Math.pow(a, 1.3) * 20, sjc: Math.pow(a, 1.45) * 14, crp: Math.exp(0.9 + a * 3.3), pga: a * 88 + 6 });
@@ -186,6 +179,8 @@ function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mo
   let measuredRemSince: Date | null = null;
   /** Weekly latent activity, most recent last (26 weeks): R3/R4 truth is about sustained state, not one week. */
   const recentLatent: number[] = [];
+  /** Activity at a treatment change: the mean of the last 4 weeks (labels v2), not one weekly value. */
+  const activityNow = () => (recentLatent.length ? recentLatent.slice(-4).reduce((a, b) => a + b, 0) / recentLatent.slice(-4).length : z + F);
   let lastDraw: Date | null = null;
   let lastActivityVisit: Date | null = null;
   let lostSpellDone = false;
@@ -213,7 +208,7 @@ function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mo
     const stmt = newStmt(drug, DRUGS[drug]!.full[0]!, at, { reason });
     active.set(drug, { drug, stmt, level: 0, tapered: false, started: at, response: resp });
     tried.add(drug);
-    if (DRUGS[drug]!.cls !== 'glucocorticoid') { lastChange = at; latentAtChange = z + F; }
+    if (DRUGS[drug]!.cls !== 'glucocorticoid') { lastChange = at; latentAtChange = activityNow(); }
   };
   const stop = (drug: string, at: Date, reason: string) => {
     const a = active.get(drug);
@@ -221,7 +216,7 @@ function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mo
     end(a.stmt, at, true);
     a.stmt.changeReason = `${a.stmt.changeReason ?? ''}${a.stmt.changeReason ? '; ' : ''}stopped: ${reason}`;
     active.delete(drug);
-    if (DRUGS[drug]!.cls !== 'glucocorticoid') { lastChange = at; latentAtChange = z + F; }
+    if (DRUGS[drug]!.cls !== 'glucocorticoid') { lastChange = at; latentAtChange = activityNow(); }
   };
   const setRegimen = (drug: string, at: Date, r: Regimen, tapered: boolean, reason: string, level?: number) => {
     const a = active.get(drug)!;
@@ -230,7 +225,7 @@ function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mo
     a.tapered = tapered;
     if (level !== undefined) a.level = level;
     lastChange = at;
-    latentAtChange = z + F;
+    latentAtChange = activityNow();
   };
   const advanced = () => [...active.values()].find((a) => DRUGS[a.drug]!.cls === 'bDMARD' || DRUGS[a.drug]!.cls === 'tsDMARD') ?? null;
   const dmardsOn = () => [...active.values()].filter((a) => DRUGS[a.drug]!.cls !== 'glucocorticoid');
@@ -552,8 +547,9 @@ function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mo
     if (t >= nextVisit) visit(t);
 
     // ------------------------------------------------ ground-truth labels (latent + true process)
-    // Disease-activity states are sustained by definition: "target not reached" is the mean of the
-    // last 12 weeks above the low-activity cut-off; "sustained remission" is 26 weeks with a mean in
+    // Disease-activity states are sustained by definition: "no improvement" compares the 6-week mean
+    // with the 4 weeks before the change; "target not reached" is the mean of the last 12 weeks above
+    // the low-activity cut-off; "sustained remission" is 26 weeks with a mean in
     // remission and no week above low activity. (Labels v2; v1 used the single weekly value.)
     recentLatent.push(latent);
     if (recentLatent.length > 26) recentLatent.shift();
@@ -563,7 +559,8 @@ function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mo
     const sustainedRemission = recentLatent.length === 26 && mean(recentLatent) < 2.6 && Math.max(...recentLatent) < 3.2;
     const onDmard = dmardsOn().length > 0;
     const sinceChange = lastChange ? days(lastChange, t) : -1;
-    track('R2', 'no_improvement', onDmard && sinceChange >= 75 && sinceChange < 180 && latent > 3.2 && latentAtChange - latent < 0.6, t, 'Latent activity not improved ≥0.6 within 3 months of a treatment change');
+    const last6 = mean(recentLatent.slice(-6));
+    track('R2', 'no_improvement', onDmard && sinceChange >= 75 && sinceChange < 180 && last6 > 3.2 && latentAtChange - last6 < 0.6, t, 'Latent activity (6-week mean) above target and not improved ≥0.6 from the 4 weeks before the last treatment change, 75–180 days after it');
     track('R3', 'target_not_reached', onDmard && sinceChange >= 165 && sustainedAbove, t, 'Latent activity (12-week mean) above the low-activity target ≥6 months after the last treatment change');
     const adv = advanced();
     const reviewed = adv && taperReview.has(adv.drug) && days(taperReview.get(adv.drug)!, t) < 365;

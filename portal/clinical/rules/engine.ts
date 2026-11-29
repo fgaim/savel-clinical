@@ -142,45 +142,54 @@ export function evaluatePatientRules(
     .sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime());
   const latestDmard = dmards[0] ?? null;
 
-  // R2: Treat-to-target, no improvement within ~3 months
+  // R2: Treat-to-target, no improvement within ~3 months.
+  // v1.0: a follow-up DAS28-CRP still above target and less than min_das28_drop below the baseline
+  // at the change. v1.1 (windows.unassessed_after_days set) adds a second basis: active disease at
+  // the change and no follow-up assessment since, by that many days (response not yet assessed).
   const r2 = byId.get('R2');
   if (r2 && latestDmard && latestDas) {
     const daysSinceChange = daysBetween(new Date(latestDmard.startDate), referenceDate);
     const minDays = r2.windows?.min_days_since_change ?? 75;
     const maxDays = r2.windows?.max_days_since_change ?? 180;
     const lookback = r2.windows?.baseline_lookback_days ?? 45;
+    const unassessedAfter = r2.windows?.unassessed_after_days;
     const minDrop = Number(r2.thresholds?.min_das28_drop ?? 0.6);
     const activeGt = Number(r2.thresholds?.active_das28_gt ?? 3.2);
+    const startMs = new Date(latestDmard.startDate).getTime();
+    const atChange = (o: TimelineObservation) => {
+      const diff = (new Date(o.observedAt).getTime() - startMs) / MS_PER_DAY;
+      return diff >= -lookback && diff <= 30;
+    };
+    const baseline = dasList.find((o) => atChange(o) && o.id !== latestDas.id);
+    const v11 = unassessedAfter !== undefined;
+    // v1.1: the follow-up must be a visit after the change window, not a second baseline reading.
+    const followedUp = !atChange(latestDas) && new Date(latestDas.observedAt).getTime() > startMs;
+    const common = { drug: latestDmard.drugName, daysSinceChange };
 
-    if (daysSinceChange >= minDays && daysSinceChange < maxDays && latestDas.valueNum! > activeGt) {
-      const startMs = new Date(latestDmard.startDate).getTime();
-      const baseline = dasList.find((o) => {
-        const diff = (new Date(o.observedAt).getTime() - startMs) / MS_PER_DAY;
-        return diff >= -lookback && diff <= 30 && o.id !== latestDas.id;
-      });
-      if (baseline && baseline.valueNum! - latestDas.valueNum! < minDrop) {
-        const drop = Math.round((baseline.valueNum! - latestDas.valueNum!) * 100) / 100;
-        flags.push(
-          makeFlag(
-            r2,
-            'Review treatment (no 3-month improvement)',
-            interpolate(r2.prompt_template, {
-              drug: latestDmard.drugName,
-              baseline: baseline.valueNum!,
-              current: latestDas.valueNum!,
-            }),
-            [latestDmard.id, baseline.id, latestDas.id],
-            {
-              drug: latestDmard.drugName,
-              daysSinceChange,
-              baselineDas28: baseline.valueNum!,
-              currentDas28: latestDas.valueNum!,
-              das28Drop: drop,
-            },
-            new Date(new Date(latestDmard.startDate).getTime() + minDays * MS_PER_DAY),
-          ),
-        );
-      }
+    if (daysSinceChange >= minDays && daysSinceChange < maxDays && (followedUp || !v11) && latestDas.valueNum! > activeGt && baseline && baseline.valueNum! - latestDas.valueNum! < minDrop) {
+      const drop = Math.round((baseline.valueNum! - latestDas.valueNum!) * 100) / 100;
+      flags.push(
+        makeFlag(
+          r2,
+          'Review treatment (no 3-month improvement)',
+          interpolate(r2.prompt_template, { drug: latestDmard.drugName, baseline: baseline.valueNum!, current: latestDas.valueNum! }),
+          [latestDmard.id, baseline.id, latestDas.id],
+          { ...common, ...(v11 ? { basis: 'measured' } : {}), baselineDas28: baseline.valueNum!, currentDas28: latestDas.valueNum!, das28Drop: drop },
+          // v1.1: onset when the data showed it (the follow-up visit), not before it existed.
+          new Date(v11 ? Math.max(startMs + minDays * MS_PER_DAY, new Date(latestDas.observedAt).getTime()) : startMs + minDays * MS_PER_DAY),
+        ),
+      );
+    } else if (unassessedAfter !== undefined && daysSinceChange >= unassessedAfter && daysSinceChange < maxDays && !followedUp && atChange(latestDas) && latestDas.valueNum! > activeGt) {
+      flags.push(
+        makeFlag(
+          r2,
+          'Response not yet assessed (3 months after change)',
+          interpolate(r2.prompt_templates?.not_assessed ?? r2.prompt_template, { drug: latestDmard.drugName, baseline: latestDas.valueNum!, days: daysSinceChange }),
+          [latestDmard.id, latestDas.id],
+          { ...common, basis: 'not_assessed', baselineDas28: latestDas.valueNum! },
+          new Date(startMs + unassessedAfter * MS_PER_DAY),
+        ),
+      );
     }
   }
 
