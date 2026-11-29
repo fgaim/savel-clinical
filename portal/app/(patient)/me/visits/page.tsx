@@ -13,9 +13,9 @@ export default async function Visits() {
   const L = (user.locale === 'sv' ? 'sv' : 'en') as Locale;
   if (!user.patientId) return null;
   const [past, upcoming, labs] = await Promise.all([
-    prisma.encounter.findMany({ where: { patientId: user.patientId }, orderBy: { occurredAt: 'desc' }, take: 20 }),
+    prisma.encounter.findMany({ where: { patientId: user.patientId, status: 'final' }, orderBy: { occurredAt: 'desc' }, take: 20 }),
     prisma.appointment.findMany({ where: { patientId: user.patientId, startsAt: { gte: new Date() } }, orderBy: { startsAt: 'asc' } }),
-    prisma.observation.findMany({ where: { patientId: user.patientId, category: 'safety_lab' }, orderBy: { observedAt: 'desc' }, take: 25 }),
+    prisma.observation.findMany({ where: { status: 'final', patientId: user.patientId, category: 'safety_lab' }, orderBy: { observedAt: 'desc' }, take: 25 }),
   ]);
   return (
     <>

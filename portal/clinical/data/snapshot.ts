@@ -6,11 +6,23 @@ import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@/generated/prisma/client';
 import type { PatientTimelineSnapshot } from '@/clinical/types';
 
+// Final rows only: a retracted (entered-in-error) assessment stays in the record but is never read
+// by rules, briefs, the assistant or the evaluation (clinical/patients.ts).
 const INCLUDE = {
-  encounters: { orderBy: { occurredAt: 'asc' } },
-  observations: { orderBy: { observedAt: 'asc' } },
+  encounters: { where: { status: 'final' }, orderBy: { occurredAt: 'asc' } },
+  observations: { where: { status: 'final' }, orderBy: { observedAt: 'asc' } },
   medications: { orderBy: { startDate: 'asc' } },
   notes: { orderBy: { authoredAt: 'asc' } },
+} satisfies Prisma.PatientInclude;
+
+/**
+ * Scoring against the ground truth reads the simulation as generated: generated patients only,
+ * without anything entered in the Portal since (the ground truth knows nothing about it).
+ */
+const SCORED_INCLUDE = {
+  ...INCLUDE,
+  encounters: { where: { status: 'final', enteredById: null }, orderBy: { occurredAt: 'asc' } },
+  observations: { where: { status: 'final', source: { not: 'portal_entry' } }, orderBy: { observedAt: 'asc' } },
 } satisfies Prisma.PatientInclude;
 
 type Row = Prisma.PatientGetPayload<{ include: typeof INCLUDE }>;
@@ -52,14 +64,18 @@ export async function loadPatientSnapshot(idOrSyntheticId: string, opts: { groun
   return p ? toSnapshot(p, opts.groundTruth) : null;
 }
 
-/** Many patients, in pages, for batch work (rules over the cohort, evaluation). */
-export async function* snapshotBatches(opts: { ids?: string[]; groundTruth?: boolean; batch?: number } = {}): AsyncGenerator<PatientTimelineSnapshot[]> {
+/**
+ * Many patients, in pages, for batch work. `active`: records under monitoring only (the rules run);
+ * `groundTruth`: generated patients as generated, with their labels (evaluation and backtests).
+ */
+export async function* snapshotBatches(opts: { ids?: string[]; groundTruth?: boolean; active?: boolean; batch?: number } = {}): AsyncGenerator<PatientTimelineSnapshot[]> {
   const batch = opts.batch ?? 100;
   let cursor: string | undefined;
+  const where: Prisma.PatientWhereInput = { ...(opts.ids ? { id: { in: opts.ids } } : {}), ...(opts.active ? { status: 'ACTIVE' } : {}), ...(opts.groundTruth ? { origin: 'generator' } : {}) };
   for (;;) {
     const rows = await prisma.patient.findMany({
-      where: opts.ids ? { id: { in: opts.ids } } : undefined,
-      include: INCLUDE,
+      where,
+      include: opts.groundTruth ? SCORED_INCLUDE : INCLUDE,
       orderBy: { id: 'asc' },
       take: batch,
       ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),

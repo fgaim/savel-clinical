@@ -29,6 +29,8 @@ Every role below is reached from **Demo personas** in the sidebar: *Load* a pers
 - **Visits and notes**: facts highlighted in the note where they were read; a note that disagrees with the record is marked, and both are kept.
 - **Pre-visit brief**: one page; every bullet links to its data point; the verifier panel lists what it removed and why. Export as PDF.
 
+- **Record an assessment** (optional, 30 s): enter joint counts, CRP and the globals; DAS28-CRP and CDAI compute as you type. Save: the rules re-run and a flag opens or resolves on the spot. A mistyped entry is retracted with a reason and stays in the record, struck through. Edit shows the record's lifecycle: details, patient-portal invite, close or mark entered in error (never deleted to correct it).
+
 ### 4. Why is this patient flagged? (2 min) · open a red flag
 
 - The prompt for review ("possible under-treatment, consider treatment review"), the computed values, the triggering data, the **rule and its version**, the guideline passage, and a plain-language explanation.
@@ -41,8 +43,8 @@ Every role below is reached from **Demo personas** in the sidebar: *Load* a pers
 
 ### 6. Trust, governance and validation (1.5 min)
 
-- **Rules**: thresholds are versioned configuration. As a clinician, draft a change: either the shipped improvement (**Draft 1.1.0 from repository**: R3 reads DAS28-CRP and CDAI together; R4 tolerates one transient reading in a remission run) or your own (e.g. tapering review after 12 months instead of 6). Show the diff and the **backtest** (flags added and removed; precision and recall against ground truth). Then load **Dr. Helena Engström (Clinical lead)** to approve: the two-person rule.
-- **Evaluation**: rules precision, recall and lead time against ground truth from the latent simulation; extraction baseline vs LLM; 100% of kept summary claims sourced; verifier catch rate on planted false claims; Q&A citation accuracy; cost per patient-month per model, including local models.
+- **Rules**: thresholds are versioned configuration. Version **1.2.0** waits in review (drafted by Dr. Lindholm: R2 also prompts a response assessment when nobody has assessed a treatment change 3 months on). Or, as a clinician, draft your own (e.g. tapering review after 12 months instead of 6). Show the diff and the **backtest** (flags added and removed; precision and recall against ground truth). Then load **Dr. Helena Engström (Clinical lead)** to approve: the two-person rule.
+- **Evaluation**: rules precision, recall and lead time against ground truth from the latent simulation, pooled over 13 dates across the past year; extraction baseline vs LLM; 100% of kept summary claims sourced; verifier catch rate on planted false claims; Q&A citation accuracy; cost per patient-month per model, including local models.
 
 ### 7. The patient side (30 s) · load a **patient** persona
 

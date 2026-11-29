@@ -39,9 +39,9 @@ export default async function FlagPage({ params, searchParams }: { params: Promi
       assignees: { include: { user: { select: { id: true, name: true, email: true, image: true, title: true, role: true } } } },
       patient: {
         include: {
-          observations: { where: { code: { in: ['DAS28-CRP', 'CDAI', 'CRP', 'HAQ-DI'] } }, orderBy: { observedAt: 'asc' } },
+          observations: { where: { status: 'final', code: { in: ['DAS28-CRP', 'CDAI', 'CRP', 'HAQ-DI'] } }, orderBy: { observedAt: 'asc' } },
           medications: { orderBy: { startDate: 'asc' } },
-          encounters: { select: { id: true, occurredAt: true, encounterType: true } },
+          encounters: { where: { status: 'final' }, select: { id: true, occurredAt: true, encounterType: true } },
           flags: { where: { status: { not: 'RESOLVED' }, severity: { not: 'INFO' } }, select: { id: true, ruleId: true, severity: true, title: true, onsetAt: true, openedAt: true } },
         },
       },

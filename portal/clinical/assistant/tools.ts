@@ -40,7 +40,7 @@ const searchPatients: Tool = {
         ...(a.region ? { region: { contains: String(a.region), mode: 'insensitive' } } : {}),
         ...(a.mine ? { primaryClinicianId: ctx.caller.id } : {}),
       },
-      select: { id: true, givenName: true, familyName: true, birthDate: true, region: true, flags: { where: { status: 'OPEN', severity: { not: 'INFO' } }, select: { ruleId: true, severity: true } }, observations: { where: { code: 'DAS28-CRP' }, orderBy: { observedAt: 'desc' }, take: 1, select: { valueNum: true, observedAt: true } } },
+      select: { id: true, givenName: true, familyName: true, birthDate: true, region: true, flags: { where: { status: 'OPEN', severity: { not: 'INFO' } }, select: { ruleId: true, severity: true } }, observations: { where: { status: 'final', code: 'DAS28-CRP' }, orderBy: { observedAt: 'desc' }, take: 1, select: { valueNum: true, observedAt: true } } },
       take: Number(a.limit ?? 12),
       orderBy: { id: 'asc' },
     });
@@ -60,8 +60,8 @@ const getPatient: Tool = {
     if (!p) return `No patient ${a.patient_id}.`;
     const [meds, scores, labs, flags, appt, pros] = await Promise.all([
       prisma.medicationStatement.findMany({ where: { patientId: p.id, endDate: null, status: { not: 'stopped' } }, orderBy: { startDate: 'asc' } }),
-      prisma.observation.findMany({ where: { patientId: p.id, code: { in: ['DAS28-CRP', 'CDAI', 'HAQ-DI'] } }, orderBy: { observedAt: 'desc' }, take: 18 }),
-      prisma.$queryRaw<{ id: string; code: string; valueNum: number; unit: string; observedAt: Date; refLow: number | null; refHigh: number | null }[]>`SELECT DISTINCT ON (code) id, code, "valueNum", unit, "observedAt", "refLow", "refHigh" FROM "Observation" WHERE "patientId" = ${p.id} AND category = 'safety_lab' ORDER BY code, "observedAt" DESC`,
+      prisma.observation.findMany({ where: { status: 'final', patientId: p.id, code: { in: ['DAS28-CRP', 'CDAI', 'HAQ-DI'] } }, orderBy: { observedAt: 'desc' }, take: 18 }),
+      prisma.$queryRaw<{ id: string; code: string; valueNum: number; unit: string; observedAt: Date; refLow: number | null; refHigh: number | null }[]>`SELECT DISTINCT ON (code) id, code, "valueNum", unit, "observedAt", "refLow", "refHigh" FROM "Observation" WHERE "patientId" = ${p.id} AND category = 'safety_lab' AND status = 'final' ORDER BY code, "observedAt" DESC`,
       prisma.clinicalFlag.findMany({ where: { patientId: p.id, status: { in: ['OPEN', 'ACKNOWLEDGED', 'SNOOZED'] } }, orderBy: { severity: 'desc' } }),
       prisma.appointment.findFirst({ where: { patientId: p.id, startsAt: { gte: new Date() }, status: 'booked' }, orderBy: { startsAt: 'asc' }, include: { clinician: { select: { name: true } } } }),
       prisma.questionnaireResponse.findMany({ where: { patientId: p.id }, orderBy: { submittedAt: 'desc' }, take: 3 }),
@@ -97,7 +97,7 @@ const getTimeline: Tool = {
       const meds = await prisma.medicationStatement.findMany({ where: { patientId: p.id, ...(since ? { OR: [{ endDate: null }, { endDate: { gte: since } }] } : {}) }, orderBy: { startDate: 'asc' } });
       return meds.map((m) => `- [${m.drugName} ${m.dose} ${m.doseUnit} ${m.frequency}](${eventUrl(p.id, m.id)}): ${d(m.startDate)} → ${m.endDate ? d(m.endDate) : 'ongoing'}; ${m.status}${m.changeReason ? `; ${m.changeReason}` : ''}`).join('\n') || 'No medications.';
     }
-    const obs = await prisma.observation.findMany({ where: { patientId: p.id, code: String(a.code).toUpperCase(), ...(since ? { observedAt: { gte: since } } : {}) }, orderBy: { observedAt: 'asc' }, take: 80 });
+    const obs = await prisma.observation.findMany({ where: { status: 'final', patientId: p.id, code: String(a.code).toUpperCase(), ...(since ? { observedAt: { gte: since } } : {}) }, orderBy: { observedAt: 'asc' }, take: 80 });
     return obs.map((o) => `- [${o.code} ${o.valueNum}, ${d(o.observedAt)}](${eventUrl(p.id, o.id)})${o.provenance === 'patient_reported' ? ' (patient-reported)' : ''}`).join('\n') || `No ${a.code} values.`;
   },
 };
@@ -165,11 +165,11 @@ const cohortStats: Tool = {
   input: z.object({}),
   run: async () => {
     const cats = await prisma.$queryRaw<{ cat: string; n: bigint }[]>`
-      WITH last AS (SELECT DISTINCT ON ("patientId") "patientId", "valueNum" FROM "Observation" WHERE code = 'DAS28-CRP' ORDER BY "patientId", "observedAt" DESC)
+      WITH last AS (SELECT DISTINCT ON (o."patientId") o."patientId", o."valueNum" FROM "Observation" o JOIN "Patient" p ON p.id = o."patientId" WHERE o.code = 'DAS28-CRP' AND o.status = 'final' AND p.status = 'ACTIVE' ORDER BY o."patientId", o."observedAt" DESC)
       SELECT CASE WHEN "valueNum" < 2.6 THEN 'remission' WHEN "valueNum" <= 3.2 THEN 'low' WHEN "valueNum" <= 5.1 THEN 'moderate' ELSE 'high' END AS cat, count(*) AS n FROM last GROUP BY 1`;
-    const total = await prisma.patient.count();
-    const adv = await prisma.patient.count({ where: { medications: { some: { endDate: null, drugClass: { in: ['bDMARD', 'tsDMARD'] } } } } });
-    const jak = await prisma.patient.findMany({ where: { medications: { some: { endDate: null, drugName: { in: ['tofacitinib', 'baricitinib', 'upadacitinib'] } } } }, select: { id: true, birthDate: true, comorbidities: true, smoker: true } });
+    const total = await prisma.patient.count({ where: { status: 'ACTIVE' } });
+    const adv = await prisma.patient.count({ where: { status: 'ACTIVE', medications: { some: { endDate: null, drugClass: { in: ['bDMARD', 'tsDMARD'] } } } } });
+    const jak = await prisma.patient.findMany({ where: { status: 'ACTIVE', medications: { some: { endDate: null, drugName: { in: ['tofacitinib', 'baricitinib', 'upadacitinib'] } } } }, select: { id: true, birthDate: true, comorbidities: true, smoker: true } });
     const jakRisk = jak.filter((p) => age(p.birthDate) >= 65 || p.smoker || p.comorbidities.includes('cardiovascular_disease') || p.comorbidities.includes('prior_malignancy'));
     const flags = await prisma.clinicalFlag.groupBy({ by: ['ruleId'], where: { status: 'OPEN', severity: { not: 'INFO' } }, _count: true });
     const c = Object.fromEntries(cats.map((x) => [x.cat, Number(x.n)]));

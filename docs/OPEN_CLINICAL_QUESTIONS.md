@@ -18,6 +18,7 @@ Use this list during clinician walkthroughs and SRQ / hospital research discussi
 11. **Who acts on what:** By default, monitoring flags (R6, R8) suggest a specialist nurse and treatment flags (R2–R5, R7) a rheumatologist. Does that match clinic workflow?
 12. **R3 v1.1, combining DAS28-CRP and CDAI:** v1.1 scores the latest visit as (DAS28-CRP − 3.2) + (CDAI − 10) / 7 and flags above 0.15, or above −0.4 when the previous visit was above target. Is a composite of two indices acceptable for a treat-to-target prompt, and is 7 CDAI points per DAS28 point a sensible scale?
 13. **R4 v1.1, transient readings:** Sustained remission now tolerates one reading in low activity (2.6–3.2) between remission readings, over at least 150 days. Does that match how clinicians judge "sustained"?
+14. **R2 v1.1, response not yet assessed:** When disease was above target (DAS28-CRP > 3.2) at a treatment change and there is no follow-up assessment 90 days later, R2 now prompts "consider response assessment". Against the synthetic ground truth only about half of these patients have truly not improved, so it is a process prompt, not an outcome one. Is 90 days right, should the baseline cut-off be higher (e.g. 4.0 trades recall for precision), and should it be a separate rule?
 
 ## Technical Risks Tracked
 

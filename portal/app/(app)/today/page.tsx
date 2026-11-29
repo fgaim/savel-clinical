@@ -30,7 +30,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
     prisma.appointment.findMany({
       where: { startsAt: { gte: start, lt: horizon }, status: 'booked', ...(mine ? { clinicianId: user.id } : nurse ? { kind: { in: ['nurse', 'telephone', 'lab'] } } : {}) },
       orderBy: { startsAt: 'asc' }, take: 40,
-      include: { patient: { select: { id: true, givenName: true, familyName: true, birthDate: true, sex: true, flags: { where: { status: 'OPEN', severity: { not: 'INFO' } }, select: { ruleId: true, severity: true } }, observations: { where: { code: 'DAS28-CRP' }, orderBy: { observedAt: 'desc' }, take: 1, select: { valueNum: true } }, preVisitSummaries: { orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true } } } }, clinician: { select: { name: true } } },
+      include: { patient: { select: { id: true, givenName: true, familyName: true, birthDate: true, sex: true, flags: { where: { status: 'OPEN', severity: { not: 'INFO' } }, select: { ruleId: true, severity: true } }, observations: { where: { status: 'final', code: 'DAS28-CRP' }, orderBy: { observedAt: 'desc' }, take: 1, select: { valueNum: true } }, preVisitSummaries: { orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true } } } }, clinician: { select: { name: true } } },
     }),
     prisma.clinicalFlag.findMany({ where: { status: 'OPEN', severity: 'RED', openedAt: { gte: week }, patient: patientScope }, orderBy: { openedAt: 'desc' }, take: 8, include: { patient: { select: { givenName: true, familyName: true } } } }),
     prisma.clinicalFlag.findMany({ where: { status: 'OPEN', ruleId: 'R6', patient: patientScope }, orderBy: { onsetAt: 'asc' }, take: 8, include: { patient: { select: { givenName: true, familyName: true } } } }),

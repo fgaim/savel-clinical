@@ -60,7 +60,7 @@ export async function backtestRuleSet(ruleSetId: string): Promise<Backtest> {
   const ratio = (n: number, d: number) => (d ? Math.round((n / d) * 1000) / 1000 : null);
   const out: Backtest = {
     at: ref.toISOString(), against: active.version, dates: scoringDates(ref).length, patients,
-    byRule: ruleIds.map((id) => { const s = acc.get(id)!; return { ruleId: id, before: s.before, after: s.after, added: s.added, removed: s.removed, precisionBefore: ratio(s.tpB, s.tpB + s.fpB), precisionAfter: ratio(s.tpA, s.tpA + s.fpA), recallBefore: id === 'R1' ? null : ratio(s.tpB, s.pos), recallAfter: id === 'R1' ? null : ratio(s.tpA, s.pos) }; }),
+    byRule: ruleIds.map((id) => { const s = acc.get(id)!; return { ruleId: id, before: s.before, after: s.after, added: s.added, removed: s.removed, precisionBefore: id === 'R1' ? null : ratio(s.tpB, s.tpB + s.fpB), precisionAfter: id === 'R1' ? null : ratio(s.tpA, s.tpA + s.fpA), recallBefore: id === 'R1' ? null : ratio(s.tpB, s.pos), recallAfter: id === 'R1' ? null : ratio(s.tpA, s.pos) }; }),
     added: [...acc.values()].reduce((x, s) => x + s.added, 0),
     removed: [...acc.values()].reduce((x, s) => x + s.removed, 0),
   };

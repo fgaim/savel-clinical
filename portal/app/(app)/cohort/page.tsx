@@ -24,26 +24,26 @@ export default async function Cohort() {
         SELECT months.m, o."patientId", o."valueNum"
         FROM months CROSS JOIN LATERAL (
           SELECT DISTINCT ON ("patientId") "patientId", "valueNum" FROM "Observation"
-          WHERE code = 'DAS28-CRP' AND "observedAt" <= months.m AND "observedAt" > months.m - interval '12 months'
+          WHERE code = 'DAS28-CRP' AND status = 'final' AND "observedAt" <= months.m AND "observedAt" > months.m - interval '12 months'
           ORDER BY "patientId", "observedAt" DESC
         ) o
       )
       SELECT m AS month, count(*)::int AS patients, count(*) FILTER (WHERE "valueNum" <= 3.2)::int AS at_target, count(*) FILTER (WHERE "valueNum" < 2.6)::int AS remission FROM latest GROUP BY m ORDER BY m`,
     prisma.$queryRaw<{ region: string; cat: string; n: number }[]>`
-      WITH l AS (SELECT DISTINCT ON ("patientId") "patientId", "valueNum" FROM "Observation" WHERE code = 'DAS28-CRP' ORDER BY "patientId", "observedAt" DESC)
+      WITH l AS (SELECT DISTINCT ON ("patientId") "patientId", "valueNum" FROM "Observation" WHERE code = 'DAS28-CRP' AND status = 'final' ORDER BY "patientId", "observedAt" DESC)
       SELECT p.region, CASE WHEN l."valueNum" < 2.6 THEN 'remission' WHEN l."valueNum" <= 3.2 THEN 'low' WHEN l."valueNum" <= 5.1 THEN 'moderate' ELSE 'high' END AS cat, count(*)::int AS n
-      FROM l JOIN "Patient" p ON p.id = l."patientId" GROUP BY 1, 2`,
+      FROM l JOIN "Patient" p ON p.id = l."patientId" WHERE p.status = 'ACTIVE' GROUP BY 1, 2`,
     prisma.$queryRaw<{ grp: string; n: number }[]>`
-      WITH cur AS (SELECT "patientId", array_agg(DISTINCT "drugClass") AS cls FROM "MedicationStatement" WHERE "endDate" IS NULL AND status <> 'stopped' GROUP BY 1)
+      WITH cur AS (SELECT m."patientId", array_agg(DISTINCT m."drugClass") AS cls FROM "MedicationStatement" m JOIN "Patient" p ON p.id = m."patientId" WHERE m."endDate" IS NULL AND m.status <> 'stopped' AND p.status = 'ACTIVE' GROUP BY 1)
       SELECT CASE WHEN 'tsDMARD' = ANY(cls) THEN 'JAK inhibitor' WHEN 'bDMARD' = ANY(cls) THEN 'Biologic' WHEN 'csDMARD' = ANY(cls) THEN 'csDMARD only' ELSE 'Glucocorticoid only' END AS grp, count(*)::int AS n FROM cur GROUP BY 1`,
-    prisma.patient.count({ where: { medications: { some: { endDate: null, status: { not: 'stopped' }, drugClass: { in: ['csDMARD', 'bDMARD', 'tsDMARD'] } } } } }),
+    prisma.patient.count({ where: { status: 'ACTIVE', medications: { some: { endDate: null, status: { not: 'stopped' }, drugClass: { in: ['csDMARD', 'bDMARD', 'tsDMARD'] } } } } }),
     prisma.clinicalFlag.count({ where: { ruleId: 'R6', status: { in: ['OPEN', 'ACKNOWLEDGED', 'SNOOZED'] } } }),
     prisma.clinicalFlag.findMany({ where: { ruleId: 'R4', status: { in: ['OPEN', 'ACKNOWLEDGED', 'SNOOZED'] } }, select: { computedValues: true } }),
     prisma.clinicalFlag.groupBy({ by: ['ruleId', 'severity'], where: { status: 'OPEN', severity: { not: 'INFO' } }, _count: true }),
     prisma.$queryRaw<{ name: string; red: number; amber: number; patients: number }[]>`
       SELECT u.name, count(f.id) FILTER (WHERE f.severity = 'RED' AND f.status = 'OPEN')::int AS red, count(f.id) FILTER (WHERE f.severity = 'AMBER' AND f.status = 'OPEN')::int AS amber, count(DISTINCT p.id)::int AS patients
       FROM "User" u JOIN "Patient" p ON p."primaryClinicianId" = u.id LEFT JOIN "ClinicalFlag" f ON f."patientId" = p.id GROUP BY u.name ORDER BY u.name`,
-    prisma.patient.count(),
+    prisma.patient.count({ where: { status: 'ACTIVE' } }),
   ]);
   const now = t2t.at(-1);
   const year = t2t.at(-13);

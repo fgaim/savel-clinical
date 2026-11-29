@@ -31,7 +31,7 @@ export async function runRules(opts: { patientIds?: string[]; referenceDate?: Da
   const ref = opts.referenceDate ?? new Date();
   const notifyRed = !opts.quiet && (await getSetting<boolean>('clinical.flagRedNotify'));
   const sum: RunSummary = { patients: 0, opened: 0, updated: 0, reopened: 0, resolved: 0, version, ms: 0 };
-  for await (const batch of snapshotBatches({ ids: opts.patientIds })) {
+  for await (const batch of snapshotBatches({ ids: opts.patientIds, active: true })) {
     await reconcileBatch(batch, config, dm, ref, sum, notifyRed);
     sum.patients += batch.length;
     opts.onProgress?.(sum.patients);

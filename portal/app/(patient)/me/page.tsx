@@ -24,13 +24,13 @@ export default async function MyHealth({ searchParams }: { searchParams: Promise
   const p = await prisma.patient.findUniqueOrThrow({
     where: { id: user.patientId },
     include: {
-      observations: { where: { code: { in: ['DAS28-CRP', 'HAQ-DI', 'PAIN-VAS'] }, observedAt: { gte: new Date(Date.now() - 3 * 365 * 86_400_000) } }, orderBy: { observedAt: 'asc' } },
+      observations: { where: { status: 'final', code: { in: ['DAS28-CRP', 'HAQ-DI', 'PAIN-VAS'] }, observedAt: { gte: new Date(Date.now() - 3 * 365 * 86_400_000) } }, orderBy: { observedAt: 'asc' } },
       medications: { where: { endDate: null, status: { not: 'stopped' } }, orderBy: { startDate: 'asc' } },
       appointments: { where: { startsAt: { gte: new Date() }, status: 'booked' }, orderBy: { startsAt: 'asc' }, take: 1, include: { clinician: { select: { name: true } } } },
       questionnaires: { orderBy: { submittedAt: 'desc' }, take: 5 },
     },
   });
-  const lastLab = await prisma.observation.findFirst({ where: { patientId: p.id, category: 'safety_lab' }, orderBy: { observedAt: 'desc' } });
+  const lastLab = await prisma.observation.findFirst({ where: { status: 'final', patientId: p.id, category: 'safety_lab' }, orderBy: { observedAt: 'desc' } });
   const dm = loadDrugMonitoring();
   const interval = Math.min(...p.medications.map((m) => dm.drugs[m.drugName]?.interval_days ?? Infinity));
   const das = p.observations.filter((o) => o.code === 'DAS28-CRP' && o.provenance !== 'patient_reported');

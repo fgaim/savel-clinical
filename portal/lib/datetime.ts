@@ -90,3 +90,25 @@ export function formatDateTime(date: Date | string, p: DatePrefs, seconds = fals
 export function olderThanMonth(date: Date | string): boolean {
   return Date.now() - new Date(date).getTime() >= 30 * 86_400_000;
 }
+
+/** Milliseconds a zone is ahead of UTC at an instant. */
+function zoneOffsetMs(at: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(at);
+  const n = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  return Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second')) - Math.floor(at.getTime() / 1000) * 1000;
+}
+
+/** An instant as a datetime-local input value (YYYY-MM-DDTHH:mm) in a zone. */
+export function toLocalInput(d: Date, timeZone: string): string {
+  return new Date(d.getTime() + zoneOffsetMs(d, timeZone)).toISOString().slice(0, 16);
+}
+
+/** A datetime-local input value (wall-clock time in a zone) as an instant; null when malformed. */
+export function fromLocalInput(s: string, timeZone: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) return null;
+  const wall = new Date(`${s}:00Z`);
+  if (Number.isNaN(wall.getTime())) return null;
+  // Two passes settle the offset across a daylight-saving change.
+  const first = new Date(wall.getTime() - zoneOffsetMs(wall, timeZone));
+  return new Date(wall.getTime() - zoneOffsetMs(first, timeZone));
+}

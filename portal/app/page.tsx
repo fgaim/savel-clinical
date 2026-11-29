@@ -154,7 +154,7 @@ export default async function Home() {
         <section id="trust" className="scroll-mt-20 border-y border-border/60 bg-gradient-to-br from-teal-950 via-slate-950 to-sky-950 py-20 text-white">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <p className="text-sm font-semibold tracking-wider text-teal-300 uppercase">Built to be trusted</p>
-            <h2 className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">Regulatory-ready habits from the first line of code.</h2>
+            <h2 className="mt-3 max-w-4xl text-3xl font-semibold tracking-tight sm:text-4xl">Regulatory-ready habits from the first line of code.</h2>
             <div className="mt-10 grid gap-6 md:grid-cols-3">
               {[
                 { icon: GitBranch, t: 'Versioned and traceable', d: 'Rules, prompts and models are versioned; every flag records the versions that produced it, and requirements trace to tests.' },

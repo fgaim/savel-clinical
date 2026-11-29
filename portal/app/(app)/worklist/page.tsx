@@ -31,7 +31,7 @@ export default async function Worklist({ searchParams }: { searchParams: Promise
       include: {
         _count: { select: { comments: true } },
         assignees: { include: { user: { select: { name: true } } } },
-        patient: { select: { id: true, givenName: true, familyName: true, birthDate: true, sex: true, region: true, primaryClinician: { select: { name: true } }, medications: { where: { endDate: null, status: { not: 'stopped' } }, select: { drugName: true, drugClass: true } }, observations: { where: { code: 'DAS28-CRP' }, orderBy: { observedAt: 'desc' }, take: 1, select: { valueNum: true } } } },
+        patient: { select: { id: true, givenName: true, familyName: true, birthDate: true, sex: true, region: true, primaryClinician: { select: { name: true } }, medications: { where: { endDate: null, status: { not: 'stopped' } }, select: { drugName: true, drugClass: true } }, observations: { where: { status: 'final', code: 'DAS28-CRP' }, orderBy: { observedAt: 'desc' }, take: 1, select: { valueNum: true } } } },
       },
     }),
     prisma.clinicalFlag.count({ where }),

@@ -57,14 +57,16 @@ const handler = auth((req) => {
 });
 
 /**
- * Auth.js refreshes the session cookie on every request it sees. On a server-action POST that
- * itself rewrites the session (a demo persona switch, lib/demo.ts), that refresh carries the
- * *incoming* token and would overwrite the action's new cookie, so it is dropped there; the next
- * page load refreshes as usual.
+ * Auth.js refreshes the session cookie on every request it sees, with the token the request came in
+ * with. Anything that runs concurrently (server actions, RSC fetches and prefetches, images, API
+ * calls) can return after a server action that rewrote the session (a demo persona switch,
+ * lib/demo.ts) and revert it. So only full page loads refresh the session; on everything else the
+ * refresh is dropped. The session's 7-day lifetime still rolls with every page load.
  */
 export default async function proxy(req: NextRequest, ev: Parameters<typeof handler>[1]) {
   const res = (await handler(req, ev)) as NextResponse | undefined;
-  if (!res || !req.headers.has('next-action')) return res;
+  const pageLoad = req.method === 'GET' && !req.headers.has('rsc') && !req.headers.has('next-router-prefetch') && (req.headers.get('sec-fetch-dest') ?? 'document') === 'document';
+  if (!res || pageLoad) return res;
   const cookies = res.headers.getSetCookie();
   if (!cookies.some((c) => c.includes('session-token'))) return res;
   res.headers.delete('set-cookie');

@@ -25,6 +25,12 @@ export const ROLE_MATRIX: { area: string; rows: { can: string; min: Role; note?:
     { can: 'Generate and export pre-visit briefs', min: 'NURSE' },
     { can: 'Ask the assistant about a patient or the evidence', min: 'NURSE' },
     { can: 'Mark patient-reported data as reviewed', min: 'NURSE' },
+    { can: 'Register a patient and edit their details', min: 'NURSE' },
+    { can: 'Record an assessment (DAS28-CRP and CDAI are computed from the components)', min: 'NURSE' },
+    { can: 'Retract an assessment entered in error, with a reason', min: 'NURSE', note: 'Your own; a rheumatologist can retract any. It stays in the record, struck through' },
+    { can: 'Invite a patient to the patient portal, or turn their access off', min: 'NURSE' },
+    { can: 'Close a record (left monitoring) or reopen it; mark one entered in error', min: 'CLINICIAN', note: 'Records are never deleted to correct them' },
+    { can: 'Permanently delete a record marked entered in error', min: 'ADMIN', note: 'Only that state; the audit log keeps that it existed' },
   ] },
   { area: 'Flags', rows: [
     { can: 'Read the worklist and flag details', min: 'NURSE' },
@@ -45,7 +51,7 @@ export const ROLE_MATRIX: { area: string; rows: { can: string; min: Role; note?:
   { area: 'Admin Area', rows: [
     { can: 'Configuration: models per task, features, pipeline, budgets, schedules', min: 'ADMIN' },
     { can: 'Prompts: view versions, edit (guardrails stay code-locked)', min: 'ADMIN' },
-    { can: 'People: invite, change roles, disable, reset passwords and two-factor', min: 'ADMIN' },
+    { can: 'People: invite staff, change roles, disable, reset passwords and two-factor', min: 'ADMIN', note: 'Patient accounts are invited from the patient record' },
     { can: 'Synthetic data: regenerate the cohort', min: 'ADMIN' },
     { can: 'Jobs, schedules, LLM spend and the audit log', min: 'ADMIN' },
   ] },

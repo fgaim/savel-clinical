@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
-  FileText, RefreshCw, Activity, Pill, FlaskConical, TriangleAlert, CalendarClock, ArrowUpRight, ArrowDownRight, ArrowRight, NotebookText, ClipboardList, Stethoscope, Phone, UserRound, Sparkles, Quote,
+  FileText, RefreshCw, Activity, ClipboardPlus, Pencil, Archive, Undo2, Pill, FlaskConical, TriangleAlert, CalendarClock, ArrowUpRight, ArrowDownRight, ArrowRight, NotebookText, ClipboardList, Stethoscope, Phone, UserRound, Sparkles, Quote,
 } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, hasRole } from '@/lib/require-auth';
@@ -14,6 +14,10 @@ import { AskAssistant } from '@/components/chat/ask-assistant';
 import { PatientTimeline, type TimelineData } from '@/components/clinical/patient-timeline';
 import { NoteText } from '@/components/clinical/note-text';
 import { requestSummary, reevaluatePatient, extractPatientNotes, reviewQuestionnaire } from '@/clinical/actions';
+import { retractAssessment } from '@/clinical/patient-actions';
+import { REASON_LABEL, ENTERED_IN_ERROR } from '@/clinical/patients';
+import { PatientStatusBadge } from '@/components/clinical/patient-status';
+import { PATIENT_FORM_ERRORS } from '@/components/clinical/patient-form';
 import { ageOn, cdaiCategory, dasCategory, drugLabel, daysAgo, LAB_LABEL, RULE_SHORT, trend } from '@/clinical/format';
 import { codeLabel } from '@/clinical/sources';
 import { RISK_DISCLAIMER } from '@/clinical/risk/model';
@@ -27,8 +31,13 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 const ENC_ICON: Record<string, typeof Stethoscope> = { outpatient_rheumatology: Stethoscope, nurse_followup: UserRound, telephone: Phone };
 const ENC_LABEL: Record<string, string> = { outpatient_rheumatology: 'Rheumatologist visit', nurse_followup: 'Nurse visit', telephone: 'Telephone review' };
+const SAVED: Record<string, string> = {
+  registered: 'Patient registered. Record a first assessment, or invite them to the patient portal from Edit.', details: 'Details saved.', unchanged: 'Nothing changed.',
+  retracted: 'Assessment retracted. It stays in the record, struck through, and the rules no longer read it.',
+  closed: 'Record closed. Its flags are closed, future visits cancelled and portal access off.', reopened: 'Record reopened. Monitoring resumes.', enteredInError: 'Record marked entered in error.',
+};
 
-export default async function PatientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ rules?: string; extracting?: string }> }) {
+export default async function PatientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ rules?: string; extracting?: string; saved?: string; error?: string; assessed?: string }> }) {
   const [{ id }, sp, user] = await Promise.all([params, searchParams, requireAuth('NURSE')]);
   const p = await prisma.patient.findFirst({
     where: { OR: [{ id }, { syntheticId: id.toUpperCase() }] },
@@ -39,7 +48,7 @@ export default async function PatientPage({ params, searchParams }: { params: Pr
       medications: { orderBy: { startDate: 'asc' } },
       notes: { orderBy: { authoredAt: 'desc' }, include: { extractedFacts: true } },
       flags: { where: { status: { not: 'RESOLVED' } }, orderBy: [{ severity: 'desc' }, { openedAt: 'desc' }] },
-      appointments: { where: { startsAt: { gte: new Date(Date.now() - 86_400_000) } }, orderBy: { startsAt: 'asc' }, take: 3, include: { clinician: { select: { name: true } } } },
+      appointments: { where: { startsAt: { gte: new Date(Date.now() - 86_400_000) }, status: 'booked' }, orderBy: { startsAt: 'asc' }, take: 3, include: { clinician: { select: { name: true } } } },
       questionnaires: { orderBy: { submittedAt: 'desc' } },
       riskPredictions: { orderBy: { computedAt: 'desc' }, take: 1 },
       preVisitSummaries: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, createdAt: true } },
@@ -47,7 +56,11 @@ export default async function PatientPage({ params, searchParams }: { params: Pr
   });
   if (!p) notFound();
   const showRisk = hasRole(user.role, 'CLINICIAN') && (await getSetting<boolean>('features.risk'));
-  const obs = (code: string) => p.observations.filter((o) => o.code === code);
+  // Charts and figures read final rows only; a retracted assessment shows only on its visit, struck through.
+  const live = p.observations.filter((o) => o.status === 'final');
+  const monitored = p.status === 'ACTIVE';
+  const clinician = hasRole(user.role, 'CLINICIAN');
+  const obs = (code: string) => live.filter((o) => o.code === code);
   const das = obs('DAS28-CRP');
   const cdai = obs('CDAI');
   const haq = obs('HAQ-DI');
@@ -84,17 +97,31 @@ export default async function PatientPage({ params, searchParams }: { params: Pr
   };
   return (
     <>
-      {sp.rules && <Toast>{`Rules re-evaluated: ${sp.rules.split('-')[0]} opened, ${sp.rules.split('-')[1]} resolved.`}</Toast>}
+      {sp.assessed !== undefined ? <Toast>{`Assessment saved${sp.assessed ? `: DAS28-CRP ${sp.assessed}` : ''}.${sp.rules ? ` Rules re-run: ${sp.rules.split('-')[0]} opened, ${sp.rules.split('-')[1]} resolved.` : ''}`}</Toast>
+        : sp.saved && SAVED[sp.saved] ? <Toast>{SAVED[sp.saved]}</Toast>
+        : sp.rules && <Toast>{`Rules re-evaluated: ${sp.rules.split('-')[0]} opened, ${sp.rules.split('-')[1]} resolved.`}</Toast>}
+      {sp.error && <Toast variant="error">{PATIENT_FORM_ERRORS[sp.error] ?? 'That did not work.'}</Toast>}
       {sp.extracting && <Toast variant="info">Extracting facts from the notes. Refresh in a minute.</Toast>}
       <PageHeader
         crumbs={[{ label: 'Patients', href: '/patients' }, { label: p.syntheticId }]}
         title={`${p.givenName} ${p.familyName}`}
         subtitle={<span className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-mono text-xs">{p.syntheticId}</span>·<span>{p.sex}, {ageOn(p.birthDate)} years</span>·<span>{p.region}</span>·<span>RA since {p.diagnosisDate.getUTCFullYear()} ({ageOn(p.diagnosisDate)} y)</span>{p.primaryClinician && <>·<span>{p.primaryClinician.name}</span></>}</span>}
       >
-        <form action={requestSummary}><input type="hidden" name="patientId" value={p.id} /><SubmitButton className="btn btn-primary" pendingText="Preparing…"><FileText className="h-4 w-4" />Pre-visit brief</SubmitButton></form>
+        {monitored && <form action={requestSummary}><input type="hidden" name="patientId" value={p.id} /><SubmitButton className="btn btn-primary" pendingText="Preparing…"><FileText className="h-4 w-4" />Pre-visit brief</SubmitButton></form>}
+        {monitored && <Link href={`/patients/${p.id}/assess`} className="btn"><ClipboardPlus className="h-4 w-4" />Record assessment</Link>}
         <AskAssistant kind="patient" id={p.id} label={`${p.syntheticId} ${p.givenName} ${p.familyName}`} />
-        <form action={reevaluatePatient}><input type="hidden" name="patientId" value={p.id} /><SubmitButton className="btn" pendingText="Evaluating…" title="Run the active rule set for this patient now"><RefreshCw className="h-4 w-4" />Re-run rules</SubmitButton></form>
+        {monitored && <form action={reevaluatePatient}><input type="hidden" name="patientId" value={p.id} /><SubmitButton className="btn" pendingText="Evaluating…" title="Run the active rule set for this patient now"><RefreshCw className="h-4 w-4" />Re-run rules</SubmitButton></form>}
+        <Link href={`/patients/${p.id}/edit`} className="btn btn-ghost" title="Details, patient portal, record status"><Pencil className="h-4 w-4" />Edit</Link>
       </PageHeader>
+
+      {!monitored && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/50 p-3 text-sm">
+          <Archive className="h-4 w-4 text-muted-foreground" /><PatientStatusBadge status={p.status} />
+          <span>{REASON_LABEL[p.statusReason ?? ''] ?? p.statusReason}{p.statusNote ? `: ${p.statusNote}` : ''}{p.statusAt && <> · <When date={p.statusAt} /></>}.</span>
+          <span className="text-muted-foreground">Not monitored: the rules do not run and nothing new can be recorded. Everything stays readable.</span>
+          {clinician && <Link href={`/patients/${p.id}/edit`} className="ml-auto text-primary hover:underline">Reopen</Link>}
+        </div>
+      )}
 
       <div className="mb-4 flex flex-wrap gap-1.5">
         <Badge cls={p.rfPositive ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : 'bg-muted text-muted-foreground'}>RF {p.rfPositive ? 'positive' : 'negative'}</Badge>
@@ -140,7 +167,7 @@ export default async function PatientPage({ params, searchParams }: { params: Pr
         <div className="space-y-6 xl:col-span-2">
           <section className="panel p-4 sm:p-5">
             <div className="mb-3 flex items-start justify-between gap-3">
-              <div><h2 className="flex items-center gap-2 font-semibold"><Activity className="h-4 w-4 text-primary" />Timeline</h2><p className="text-sm text-muted-foreground">{p.encounters.length} visits since {p.diagnosisDate.getUTCFullYear()}, {p.medications.length} regimens, {p.observations.length} measurements.</p></div>
+              <div><h2 className="flex items-center gap-2 font-semibold"><Activity className="h-4 w-4 text-primary" />Timeline</h2><p className="text-sm text-muted-foreground">{p.encounters.length} visits since {p.diagnosisDate.getUTCFullYear()}, {p.medications.length} regimens, {live.length} measurements.</p></div>
               {r1 && <Link href={`/flags/${r1.id}`} className="shrink-0"><ActivityBadge category={(r1.computedValues as { category?: string }).category} /></Link>}
             </div>
             <PatientTimeline data={timeline} />
@@ -181,17 +208,33 @@ export default async function PatientPage({ params, searchParams }: { params: Pr
                 const note = p.notes.find((n) => n.encounterId === e.id);
                 const eo = obsByEnc.get(e.id) ?? [];
                 const val = (c: string) => eo.find((o) => o.code === c);
+                const retracted = e.status === ENTERED_IN_ERROR;
+                const canRetract = !retracted && monitored && !!e.enteredById && (e.enteredById === user.id || clinician);
                 return (
-                  <li key={e.id} id={`e-${e.id}`} className="panel scroll-mt-24 p-4 target:ring-2 target:ring-primary">
+                  <li key={e.id} id={`e-${e.id}`} className={`panel scroll-mt-24 p-4 target:ring-2 target:ring-primary ${retracted ? 'opacity-70' : ''}`}>
                     <div className="flex flex-wrap items-center gap-2 text-sm">
-                      <Icon className="h-4 w-4 text-muted-foreground" /><span className="font-medium">{ENC_LABEL[e.encounterType] ?? e.encounterType}</span>
+                      <Icon className="h-4 w-4 text-muted-foreground" /><span className={`font-medium ${retracted ? 'line-through' : ''}`}>{ENC_LABEL[e.encounterType] ?? e.encounterType}</span>
                       <span className="text-muted-foreground">· <When date={e.occurredAt} /> · {e.clinicianName}</span>
-                      {val('DAS28-CRP') && <span className="ml-auto"><ActivityBadge category={dasCategory(val('DAS28-CRP')!.valueNum)} value={val('DAS28-CRP')!.valueNum} /></span>}
+                      {e.enteredById && <Badge cls="bg-sky-500/10 text-sky-700 dark:text-sky-300">entered in the Portal</Badge>}
+                      {retracted && <Badge cls="bg-red-500/10 text-red-700 dark:text-red-300">entered in error</Badge>}
+                      {val('DAS28-CRP') && !retracted && <span className="ml-auto"><ActivityBadge category={dasCategory(val('DAS28-CRP')!.valueNum)} value={val('DAS28-CRP')!.valueNum} /></span>}
                     </div>
+                    {retracted && <p className="mt-1.5 text-xs text-muted-foreground">Retracted{e.retractedAt && <> <When date={e.retractedAt} /></>}: {e.retractedReason}. Kept for the record; rules, charts and briefs do not read it.</p>}
+                    {e.summary && e.enteredById && <p className={`mt-1.5 text-sm ${retracted ? 'line-through' : ''}`}>{e.summary}</p>}
                     {eo.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
+                      <div className={`mt-2 flex flex-wrap gap-1.5 ${retracted ? 'line-through decoration-red-500/60' : ''}`}>
                         {eo.map((o) => <span key={o.id} id={`e-${o.id}`} className="chip scroll-mt-24 target:bg-primary/15 target:text-primary">{codeLabel(o.code)} <span className="font-semibold text-foreground tabular-nums">{o.valueNum}</span>{o.unit && o.unit !== 'score' ? ` ${o.unit}` : ''}</span>)}
                       </div>
+                    )}
+                    {canRetract && (
+                      <details className="mt-2 text-xs">
+                        <summary className="inline-flex cursor-pointer items-center gap-1 text-muted-foreground hover:text-foreground"><Undo2 className="h-3 w-3" />Retract: entered in error</summary>
+                        <form action={retractAssessment} className="mt-2 flex flex-wrap items-center gap-2">
+                          <input type="hidden" name="encounterId" value={e.id} />
+                          <input className="input h-8 max-w-sm text-xs" name="reason" required minLength={3} maxLength={300} placeholder="Why, e.g. wrong patient, CRP typed as 45 not 4.5" aria-label="Reason for retraction" />
+                          <SubmitButton className="btn btn-danger h-8 text-xs" pendingText="Retracting…">Retract</SubmitButton>
+                        </form>
+                      </details>
                     )}
                     {note && (
                       <div id={`e-${note.id}`} className="mt-3 scroll-mt-24 rounded-lg bg-muted/40 p-3 target:ring-2 target:ring-primary">

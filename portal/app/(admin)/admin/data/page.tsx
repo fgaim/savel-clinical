@@ -57,6 +57,7 @@ export default async function DataAdmin({ searchParams }: { searchParams: Promis
             <label className="grid gap-1 text-sm"><span className="label">Type REGENERATE</span><input name="confirm" required className="input h-9 w-40 font-mono" autoComplete="off" /></label>
             <SubmitButton className="btn btn-danger h-9" pendingText="Queued…"><TriangleAlert className="h-4 w-4" />Regenerate</SubmitButton>
           </form>
+          {(archetypes.find((x) => x.archetype === 'registered')?._count ?? 0) > 0 && <p className="mt-3 text-xs text-amber-700 dark:text-amber-400">This also wipes the {archetypes.find((x) => x.archetype === 'registered')!._count} patient(s) registered in the Portal and everything recorded for them.</p>}
           <p className="mt-3 text-xs text-muted-foreground">Simulator {cfg.version} ({cfg.validation_status.replace(/_/g, ' ')}): parameters in config/synthetic/ra-cohort.v2.yaml, to be validated by a clinical expert.</p>
         </SectionPanel>
         <SectionPanel icon={Database} title="Archetypes" text="Behaviour the simulator gives patients and their clinicians (inertia, adherence, tapering). They shape what happens; they are not labels.">

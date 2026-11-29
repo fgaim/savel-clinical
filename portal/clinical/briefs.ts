@@ -55,7 +55,7 @@ export async function computeBriefStats(end: Date): Promise<BriefStats> {
   const das = await prisma.$queryRaw<{ patientId: string; cur: number; prev: number | null }[]>`
     WITH w AS (
       SELECT "patientId", "valueNum", "observedAt", lag("valueNum") OVER (PARTITION BY "patientId" ORDER BY "observedAt") AS prev
-      FROM "Observation" WHERE code = 'DAS28-CRP' AND "observedAt" < ${end}
+      FROM "Observation" WHERE code = 'DAS28-CRP' AND status = 'final' AND "observedAt" < ${end}
     )
     SELECT DISTINCT ON ("patientId") "patientId", "valueNum" AS cur, prev FROM w WHERE "observedAt" >= ${start} ORDER BY "patientId", "observedAt" DESC`;
   const redPatients = new Set((await prisma.clinicalFlag.findMany({ where: { status: 'OPEN', severity: 'RED', patientId: { in: appts.map((a) => a.patientId) } }, select: { patientId: true } })).map((f) => f.patientId));
