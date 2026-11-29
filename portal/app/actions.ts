@@ -17,6 +17,7 @@ import type { DemoRequest } from '@/lib/demo';
 import { requireAuth } from '@/lib/require-auth';
 import { invalidateShellCache } from '@/lib/shell';
 import { promptDef, checkOverride, clearPromptCache } from '@/lib/prompts';
+import '@/clinical/prompts'; // registers the clinical prompts savePrompt/resetPrompt look up
 import { photoProblem, processPhoto, photoUrl } from '@/lib/photo';
 import { audit } from '@/lib/audit';
 import { config as appConfig } from '@/lib/config';

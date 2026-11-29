@@ -3,18 +3,20 @@ import { MessageSquareText } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/require-auth';
 import { PROMPTS } from '@/lib/prompts';
+// The clinical layer registers its prompts on import; the platform registry stays generic.
+import '@/clinical/prompts';
 import { Badge, PageHeader, timeAgo } from '@/components/ui';
-
-const GROUPS = ['Triage', 'Fact-check', 'Drafts', 'Briefs', 'Chat', 'Quality'] as const;
 
 export default async function Prompts() {
   await requireAuth('ADMIN');
+  // Groups in the order prompts were registered, so every registered prompt shows.
+  const groups = [...new Set(PROMPTS.map((p) => p.group))];
   const overrides = new Map((await prisma.promptOverride.findMany()).map((o) => [o.key, o]));
   return (
     <>
       <PageHeader title="Prompts" subtitle="What the agents are asked to do. Change a prompt here and it takes effect within a minute, with no release. The code default stays one click away." icon={MessageSquareText} />
       <div className="space-y-6">
-        {GROUPS.map((g) => (
+        {groups.map((g) => (
           <section key={g}>
             <h2 className="label mb-2">{g}</h2>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">

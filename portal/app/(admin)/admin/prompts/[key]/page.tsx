@@ -4,6 +4,7 @@ import { MessageSquareText, RotateCcw, Lock, FlaskConical } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/require-auth';
 import { promptDef } from '@/lib/prompts';
+import '@/clinical/prompts';
 import { savePrompt, resetPrompt } from '@/app/actions';
 import { Toast } from '@/components/toast';
 import { Badge, PageHeader, timeAgo } from '@/components/ui';

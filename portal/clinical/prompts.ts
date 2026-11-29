@@ -45,7 +45,7 @@ Write for a busy specialist: specific numbers with dates, trends over the last y
     key: 'clinical.verifier',
     group: 'Summaries',
     label: 'Claim verifier',
-    description: 'Checks each sentence of a generated summary or explanation against the sources it cites, as erena checks drafts. Unsupported or instructional sentences are dropped and listed for the reader.',
+    description: 'Checks each sentence of a generated summary or explanation against the sources it cites. Unsupported or instructional sentences are dropped and listed for the reader.',
     placeholders: [],
     fixed: `Output (fixed): JSON {"claims":[{"index": n, "supported": true|false, "instruction": true|false, "reason": "..."}]}, one entry per numbered claim, in order. "supported" is true only when every clinical fact in the claim (values, dates, drugs, doses, directions of change) is stated by the cited sources; a phrase that only invites review ("consider a tapering review", "review disease activity", "check whether labs are due") is not a fact and needs no support. "instruction" is true ONLY for a treatment directive: telling the clinician to start, stop, increase, reduce, switch or prescribe a treatment. Prompts to review, consider, check or verify are allowed and are never instructions.`,
     template: `You are a strict clinical fact-checker. For each numbered claim, compare it with the source texts it cites (given under each claim). A claim is supported only if the sources state what it says: same value, same date (± a day), same drug and dose, same direction of change. Rounding to one decimal is fine. A claim that adds an interpretation the sources do not state ("well controlled", "worsening") is supported only if the numbers clearly show it. Judge each claim independently.`,
@@ -65,7 +65,7 @@ Format (fixed): 2-4 sentences of plain prose, no headings or lists.`,
     key: 'clinical.assistant',
     group: 'Assistant',
     label: 'Clinical assistant',
-    description: 'The assistant (erena Warsay, re-tooled): answers questions about a patient and the evidence base with tools, citing passages and data points. Citations, the safety rule and the decline-when-unsupported rule are fixed in code.',
+    description: 'Answers questions about a patient and the evidence base with tools, citing passages and data points. Citations, the safety rule and the decline-when-unsupported rule are fixed in code.',
     placeholders: ['{{name}}', '{{today}}', '{{about}}'],
     fixed: `Sources (fixed): tool results give every patient data point and knowledge-base passage a ref (R12). ${CITATION_RULE} Cite the specific data point or passage for every clinical fact. Never write a URL yourself: links you write are removed.
 When the tools return nothing that supports an answer, say plainly that the available sources do not support one. Do not answer from general knowledge as if it were sourced.

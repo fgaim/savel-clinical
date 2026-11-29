@@ -22,7 +22,7 @@ async function main() {
   let adminId: string | null = null;
   if (email && password) {
     const existing = await prisma.user.findUnique({ where: { email } });
-    adminId = existing?.id ?? (await prisma.user.create({ data: { email, name: process.env.CLINICAL_ADMIN_NAME ?? 'Admin', title: 'Platform administrator', role: 'ADMIN', passwordHash: await bcrypt.hash(password, 12) } })).id;
+    adminId = existing?.id ?? (await prisma.user.create({ data: { email, name: process.env.CLINICAL_ADMIN_NAME ?? 'Admin', title: 'Platform Admin', role: 'ADMIN', passwordHash: await bcrypt.hash(password, 12) } })).id;
     if (!existing) console.log(`seed: admin ${email} created`);
   } else {
     console.log('seed: CLINICAL_ADMIN_EMAIL / CLINICAL_ADMIN_PASSWORD not set; no admin created');
