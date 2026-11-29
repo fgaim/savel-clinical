@@ -1,34 +1,45 @@
 /** Audit-log actions in plain words, for pages people read (the audit log itself keeps the codes). */
 const LABELS: Record<string, string> = {
-  'bootstrap.start': 'Started a bootstrap run', 'bootstrap.cancel': 'Cancelled a bootstrap run', 'triage.retry_failed': 'Retried failed triage',
-  'brief.download': 'Downloaded a brief', 'brief.audio': 'Asked for a brief read aloud', 'draft.audio': 'Asked for a draft read aloud', 'draft.warsay': 'Saved a draft written with Warsay', 'chat.share': 'Shared a Warsay chat', 'chat.unshare': 'Stopped sharing a Warsay chat', 'chat.delete': 'Deleted a Warsay chat', 'chat.audio': 'Asked for a Warsay answer read aloud', 'brief.edit': 'Edited a brief', 'article.edit': 'Edited an article', 'article.approve': 'Approved an article', 'article.check_links': 'Checked an article’s links', 'article.take_repo': 'Replaced an article with its repository copy', 'article.download': 'Downloaded an article', 'article.audio': 'Asked for an article read aloud', 'article.figure_add': 'Added a figure to an article', 'article.figure_remove': 'Removed a figure from an article', 'article.featured': 'Chose an article’s featured figure', 'article.publish': 'Published an article on the public site', 'article.publish_update': 'Published an article’s update', 'article.correct': 'Logged a correction on an article', 'article.retract': 'Retracted an article', 'article.audio_public': 'Asked for an article’s public recording again', 'brief.approve_community': 'Approved a brief for the community list',
-  'subscriber.add': 'Invited a subscriber', 'subscriber.bulk_resend': 'Re-sent invitations in a batch', 'subscriber.bulk_disable': 'Disabled subscribers in a batch', 'subscriber.bulk_enable': 'Enabled subscribers in a batch', 'subscriber.bulk_delete': 'Deleted subscribers in a batch', 'subscriber.disable': 'Stopped a subscriber’s emails', 'subscriber.enable': 'Turned a subscriber back on', 'subscriber.daily': 'Changed a subscriber’s briefs', 'subscriber.weekly': 'Changed a subscriber’s briefs', 'subscriber.resend': 'Re-sent a subscriber invitation',
-  'subscriber.remove': 'Removed a subscriber', 'subscriber.confirm': 'A subscriber confirmed', 'subscriber.leave': 'A subscriber unsubscribed', 'brief.regenerate': 'Regenerated a brief', 'claim.update': 'Updated a claim',
-  'comment.create': 'Commented', 'comment.delete': 'Deleted a comment', 'config.reset': 'Reset a setting', 'config.update': 'Changed settings',
-  'draft.request': 'Asked for a draft', 'draft.redraft': 'Asked for a redraft', 'draft.update': 'Edited a draft', 'entity.link_account': 'Linked an account to an actor', 'entity.update': 'Updated an actor', 'entity.create': 'Added an actor', 'entity.follow': 'Followed an actor', 'entity.unfollow': 'Stopped following an actor', 'entity.stance': 'Set an actor’s stance', 'stance.backfill': 'Labelled the stance of older posts', 'entity.bulk_confirm': 'Confirmed actors in a batch', 'entity.bulk_remove': 'Removed actors in a batch', 'entity.bulk_restore': 'Restored actors in a batch', 'narrative.rename': 'Renamed a narrative', 'narrative.bulk_remove': 'Removed narratives in a batch', 'narrative.bulk_restore': 'Restored narratives in a batch', 'narrative.bulk_merge': 'Merged narratives in a batch', 'scan.start': 'Ran an AI scan for issues', 'scan.remove': 'Removed an entry flagged by a scan', 'scan.merge': 'Merged entries flagged by a scan', 'scan.kind': 'Changed an actor’s kind after a scan', 'scan.keep': 'Kept an entry flagged by a scan', 'scan.not_same': 'Kept flagged entries apart', 'scan.remove_all': 'Removed all entries in a scan group', 'narrative.hide': 'Removed a narrative', 'narrative.restore': 'Restored a narrative', 'narrative.merge': 'Merged two narratives', 'entity.merge': 'Merged two actors', 'entity.unmerge': 'Undid an actor merge', 'entity.not_same': 'Marked two actors as different', 'entity.dismissed': 'Removed an actor', 'entity.confirmed': 'Confirmed an actor', 'entity.proposed': 'Restored an actor as a proposal',
-  'eval.run': 'Ran the evaluation', 'factcheck.accept': 'Accepted a fact-check', 'factcheck.reject': 'Rejected a fact-check', 'factcheck.apply': 'The agent applied a fact-check on strong evidence', 'factcheck.overturn': 'Overturned a fact-check the agent applied', 'factcheck.request': 'Asked for a fact-check',
-  'item.assign': 'Asked someone to look at an item', 'item.capture': 'Added a post', 'item.dedupe': 'Merged a duplicate of the same post', 'item.url_fix': 'Corrected a post’s address', 'item.reroute': 'Moved an item to another queue', 'brief.share': 'Emailed a brief to someone', 'item.pick': 'Picked an item for the brief', 'item.retriage': 'Re-ran triage',
-  'item.review': 'Checked where an item belongs', 'item.review_undo': 'Undid a queue decision', 'item.vote': 'Agreed an item needs action', 'item.unvote': 'Took back a +1',
-  'item.move': 'Moved an item to another list', 'item.close': 'Closed an item', 'item.reopen': 'Reopened an item', 'response.add': 'Recorded a response', 'response.remove': 'Removed a response', 'item.unassign': 'Removed someone from an item',
-  'kb.add': 'Added evidence', 'kb.reingest': 'Re-ingested evidence', 'network.report': 'Downloaded a network report', 'network.run': 'Ran network analysis',
-  'notifications.read': 'Marked notifications read', 'packet.export': 'Downloaded a report packet', 'prompt.reset': 'Reset a prompt', 'prompt.save': 'Changed a prompt',
-  'publication.publish': 'Published a fact-check', 'schedule.run': 'Ran a scheduled job', 'schedule.save': 'Changed a schedule', 'source.run': 'Ran a source',
-  'source.run_all': 'Ran all sources', 'source.bulk_run': 'Ran sources in a batch', 'source.bulk_enable': 'Turned sources on in a batch', 'source.bulk_disable': 'Turned sources off in a batch', 'source.toggle': 'Turned a source on or off', 'source.create': 'Added a source', 'job.retry': 'Retried a background job', 'job.retry_all': 'Retried failed background jobs', 'source.update': 'Edited a source', 'token.create': 'Created an extension token', 'token.revoke': 'Revoked an extension token',
-  'user.create': 'Invited someone', 'user.email_notifications': 'Changed email notifications', 'user.email_briefs': 'Changed brief emails', 'user.email_weekly_brief': 'Changed brief emails',
-  'user.expertise': 'Updated focus areas', 'user.datePrefs': 'Changed date & time settings', 'push.subscribe': 'Turned on alerts for a device', 'push.unsubscribe': 'Turned off alerts for a device', 'user.invite_delete': 'Deleted an invite', 'user.login': 'Signed in', 'user.login_mfa_failed': 'Failed a two-factor code',
-  'user.login_rate_limited': 'Was stopped after too many sign-in attempts', 'user.mfa_disable': 'Turned off two-factor sign-in', 'user.mfa_enable': 'Turned on two-factor sign-in',
-  'user.mfa_reset': 'Reset someone’s two-factor sign-in', 'user.name': 'Changed a member’s name', 'user.password_change': 'Changed password', 'user.photo_remove': 'Removed profile photo',
-  'user.photo_set': 'Changed profile photo', 'user.profile': 'Updated profile', 'user.role': 'Changed a member’s role', 'user.status': 'Activated or deactivated a member',
-  'user.reset_link': 'Sent a password reset link', 'user.invite_link': 'Sent an invite link', 'watch.create': 'Added a watch topic', 'watch.delete': 'Deleted a watch topic', 'watch.toggle': 'Paused or resumed a watch topic',
+  // Patients
+  'patient.register': 'Registered a patient', 'patient.update': 'Edited patient details', 'patient.assessment': 'Recorded an assessment',
+  'patient.assessment_retract': 'Retracted an assessment entered in error', 'patient.close': 'Closed a patient record', 'patient.reopen': 'Reopened a patient record',
+  'patient.entered_in_error': 'Marked a patient record entered in error', 'patient.purge': 'Deleted a record entered in error',
+  'pro.submit': 'Submitted a questionnaire or diary entry', 'pro.review': 'Reviewed patient-reported data', 'extraction.request': 'Asked for note extraction',
+  // Flags and rules
+  'flag.acknowledge': 'Acknowledged a flag', 'flag.snooze': 'Snoozed a flag', 'flag.dismiss': 'Dismissed a flag', 'flag.reopen': 'Reopened a flag',
+  'flag.assign': 'Assigned a flag', 'flag.unassign': 'Unassigned a flag', 'flag.explain': 'Explained a flag', 'flag.explain_request': 'Asked for a flag explanation',
+  'comment.create': 'Commented', 'comment.delete': 'Deleted a comment',
+  'rules.run': 'Ran the rules', 'rules.run_request': 'Asked for a rules run', 'ruleset.draft': 'Drafted a rule version', 'ruleset.save': 'Edited a rule draft',
+  'ruleset.backtest': 'Backtested a rule version', 'ruleset.backtest_request': 'Asked for a backtest', 'ruleset.submit': 'Submitted a rule version for approval',
+  'ruleset.approve': 'Approved a rule version', 'ruleset.return': 'Returned a rule version',
+  // Briefs, evidence, evaluation
+  'summary.request': 'Asked for a pre-visit brief', 'summary.generate': 'Prepared a pre-visit brief', 'summary.verify': 'Verified a pre-visit brief', 'summary.pdf': 'Exported a pre-visit brief',
+  'brief.create': 'Prepared the clinic brief', 'kb.add': 'Added evidence', 'kb.reingest': 'Re-ingested evidence', 'eval.run': 'Ran the evaluation', 'eval.complete': 'Completed an evaluation', 'risk.train': 'Trained the risk model',
+  'chat.share': 'Shared a chat', 'chat.unshare': 'Stopped sharing a chat', 'chat.delete': 'Deleted a chat',
+  // Synthetic data and demo
+  'cohort.regenerate': 'Regenerated the synthetic cohort', 'cohort.regenerate_request': 'Asked to regenerate the cohort', 'cohort.reanchor': 'Shifted the cohort to today',
+  'demo.prime': 'Prepared demo content', 'demo.prime_request': 'Asked to prepare demo content', 'demo.switch': 'Loaded a demo persona', 'demo.return': 'Returned from a demo persona', 'demo.switch_refused': 'Was refused a demo persona',
+  // Platform
+  'config.update': 'Changed settings', 'config.reset': 'Reset a setting', 'prompt.save': 'Changed a prompt', 'prompt.reset': 'Reset a prompt',
+  'schedule.save': 'Changed a schedule', 'schedule.run': 'Ran a scheduled job', 'job.retry': 'Retried a background job', 'job.retry_all': 'Retried failed background jobs',
+  'token.create': 'Created an API token', 'token.revoke': 'Revoked an API token', 'notifications.read': 'Marked notifications read', 'system.rekey': 'Re-keyed records to short IDs',
+  // People
+  'user.create': 'Invited someone', 'user.invite_link': 'Sent an invite link', 'user.reset_link': 'Sent a password reset link', 'user.invite_delete': 'Deleted an invite',
+  'user.password_set_invite': 'Accepted an invite', 'user.password_set_reset': 'Reset their password', 'user.password_change': 'Changed password',
+  'user.login': 'Signed in', 'user.login_mfa_failed': 'Failed a two-factor code', 'user.login_rate_limited': 'Was stopped after too many sign-in attempts',
+  'user.mfa_enable': 'Turned on two-factor sign-in', 'user.mfa_disable': 'Turned off two-factor sign-in', 'user.mfa_reset': 'Reset someone’s two-factor sign-in',
+  'user.name': 'Changed a member’s name', 'user.role': 'Changed a member’s role', 'user.status': 'Activated or deactivated an account', 'user.profile': 'Updated profile',
+  'user.photo_set': 'Changed profile photo', 'user.photo_remove': 'Removed profile photo', 'user.datePrefs': 'Changed date & time settings',
+  'user.email_notifications': 'Changed email notifications', 'user.email_briefs': 'Changed brief emails', 'user.email_weekly_brief': 'Changed brief emails',
 };
 
 export function auditLabel(action: string): string {
   return LABELS[action] ?? action.replace(/[._]/g, ' ').replace(/^./, (c) => c.toUpperCase());
 }
 
-/** Where an entry's target can be opened, if it is something people view. */
+/** Where an audit target ("<kind>:<id>") lives in the Portal, if anywhere. */
 export function auditHref(target: string | null): string | null {
   const [kind, id] = (target ?? '').split(':');
   if (!id) return null;
-  return ({ item: `/items/${id}`, brief: `/briefs/${id}`, claim: `/claims/${id}`, entity: `/entities/${id}`, narrative: `/narratives/${id}`, kb: `/knowledge/${id}`, user: `/admin/users/${id}`, prompt: `/admin/prompts/${id}`, source: `/admin/sources/${id}` } as Record<string, string>)[kind] ?? null;
+  return ({ patient: `/patients/${id}`, flag: `/flags/${id}`, ruleset: `/rules/versions/${id}`, brief: `/briefs/${id}`, kb: `/knowledge/${id}`, user: `/admin/users/${id}`, prompt: `/admin/prompts/${id}` } as Record<string, string>)[kind] ?? null;
 }

@@ -38,7 +38,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
         <form action={createUser} className="grid gap-3 md:grid-cols-[2fr_1fr_1fr_auto]">
           <input className="input" name="email" type="email" required placeholder="Email" aria-label="Email" />
           <input className="input" name="name" placeholder="Name (optional)" aria-label="Name" />
-          <select className="input" name="role" defaultValue="ANALYST" aria-label="Role">{ROLES.map((r) => <option key={r.role} value={r.role}>{r.label}</option>)}</select>
+          <select className="input" name="role" defaultValue="CLINICIAN" aria-label="Role">{ROLES.filter((r) => r.role !== 'PATIENT').map((r) => <option key={r.role} value={r.role}>{r.label}</option>)}</select>
           <button className="btn btn-primary">Invite</button>
           <label className="muted flex items-center gap-2 text-xs md:col-span-4"><input type="checkbox" name="sendEmail" value="1" defaultChecked /> Email them the link (otherwise copy it from their page)</label>
         </form>

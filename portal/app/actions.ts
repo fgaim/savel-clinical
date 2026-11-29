@@ -30,7 +30,8 @@ import { applySchedules, simpleCron } from '@/lib/schedules';
 import { QUEUES, queue, enqueueBrief, enqueueEval, enqueueKb, enqueueRules } from '@/lib/queue';
 import type { Role } from '@/generated/prisma/client';
 
-const ROLE_INPUT = z.enum(['PATIENT', 'NURSE', 'CLINICIAN', 'CLINICAL_LEAD', 'ADMIN']);
+// Staff only: a patient account always belongs to a patient record, so it is invited from that record (clinical/patient-actions.ts).
+const ROLE_INPUT = z.enum(['NURSE', 'CLINICIAN', 'CLINICAL_LEAD', 'ADMIN']);
 
 export async function logout() {
   await signOut({ redirectTo: '/login' });
@@ -113,6 +114,8 @@ export async function setUserRole(formData: FormData) {
   const id = String(formData.get('id'));
   if (id === admin.id) redirect(`/admin/users/${id}?error=selfRole`);
   const role = ROLE_INPUT.parse(formData.get('role')) as Role;
+  // A patient account stays a patient account (it is tied to their record); staff are invited separately.
+  if ((await prisma.user.findUniqueOrThrow({ where: { id }, select: { role: true } })).role === 'PATIENT') redirect(`/admin/users/${id}?error=patientRole`);
   if (role !== 'ADMIN' && (await isLastAdmin(id))) redirect(`/admin/users/${id}?error=lastAdmin`);
   await prisma.user.update({ where: { id }, data: { role } });
   await audit(admin.id, 'user.role', `user:${id}`, { role });

@@ -15,14 +15,14 @@ import { auditLabel, auditHref } from '@/lib/audit-label';
 import { Ago, When } from '@/components/when';
 
 const SAVED: Record<string, string> = { role: 'Role changed.', name: 'Name saved.', activated: 'Account reactivated.', deactivated: 'Account deactivated. They are signed out and cannot sign in.', mfa: 'Two-factor sign-in reset. They set it up again at their next sign-in.' };
-const ERRORS: Record<string, string> = { self: 'You cannot deactivate your own account.', selfRole: 'You cannot change your own role. Ask another admin.', lastAdmin: 'This is the last active admin. Make someone else an admin first.', notInvite: 'Only an invite that was never accepted can be deleted. Deactivate this account instead.' };
+const ERRORS: Record<string, string> = { self: 'You cannot deactivate your own account.', selfRole: 'You cannot change your own role. Ask another admin.', lastAdmin: 'This is the last active admin. Make someone else an admin first.', notInvite: 'Only an invite that was never accepted can be deleted. Deactivate this account instead.', patientRole: 'A patient account stays a patient account. Invite staff separately.' };
 
 /** One member: who they are, their access, and every admin action on the account in one place. */
 export default async function UserPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string; created?: string }> }) {
   const [{ id }, sp, me] = await Promise.all([params, searchParams, requireAuth('ADMIN')]);
   const u = await prisma.user.findUnique({
     where: { id },
-    include: { _count: { select: { comments: { where: { deletedAt: null } }, captures: true, reviews: true, auditEntries: true, assignments: true } } },
+    include: { _count: { select: { comments: { where: { deletedAt: null } }, reviewedFlags: true, careTeam: true, auditEntries: true, assignments: true } } },
   });
   if (!u) notFound();
   const [inviter, recent] = await Promise.all([
@@ -50,7 +50,7 @@ export default async function UserPage({ params, searchParams }: { params: Promi
             <div className="min-w-0 flex-1">
               <h1 className="truncate text-xl font-semibold">{u.name ?? u.email}{self && <span className="ml-2 text-sm font-normal text-muted-foreground">(you)</span>}</h1>
               <p className="truncate text-sm text-muted-foreground">{u.email}</p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5"><Badge cls={STATUS_BADGE[st]}>{st}</Badge><Badge cls="bg-muted text-muted-foreground">{roleLabel(u.role)}</Badge>{u.mfaEnabled && <Badge cls="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">2FA on</Badge>}</div>
+              <div className="mt-1.5 flex flex-wrap gap-1.5"><Badge cls={STATUS_BADGE[st]}>{st}</Badge><Badge cls="bg-muted text-muted-foreground">{roleLabel(u.role)}</Badge>{u.mfaEnabled && <Badge cls="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">2FA on</Badge>}{u.patientId && <Link href={`/patients/${u.patientId}/edit`} className="text-xs text-primary hover:underline">Patient record {u.patientId}</Link>}</div>
             </div>
           </div>
           {flash && (
@@ -66,7 +66,7 @@ export default async function UserPage({ params, searchParams }: { params: Promi
           <dl className="mt-4 grid gap-3 border-t border-border pt-4 text-sm sm:grid-cols-3">
             <div><dt className="label flex items-center gap-1"><CalendarDays className="h-3 w-3" />Joined</dt><dd className="mt-0.5"><When date={u.createdAt} />{inviter && <span className="block text-xs text-muted-foreground">invited by {inviter.name ?? inviter.email}</span>}</dd></div>
             <div><dt className="label flex items-center gap-1"><LogIn className="h-3 w-3" />Last sign-in</dt><dd className="mt-0.5">{u.lastLoginAt ? <Ago date={u.lastLoginAt} /> : 'Never'}{u.lastLoginAt && <When date={u.lastLoginAt} time className="block text-xs text-muted-foreground" />}</dd></div>
-            <div><dt className="label flex items-center gap-1"><Activity className="h-3 w-3" />Activity</dt><dd className="mt-0.5">{u._count.reviews} reviews · {u._count.comments} comments · {u._count.captures} captures</dd></div>
+            <div><dt className="label flex items-center gap-1"><Activity className="h-3 w-3" />Activity</dt><dd className="mt-0.5">{u._count.careTeam} patients in care · {u._count.reviewedFlags} flags reviewed · {u._count.comments} comments · {u._count.assignments} assigned</dd></div>
           </dl>
         </section>
 
@@ -79,8 +79,8 @@ export default async function UserPage({ params, searchParams }: { params: Promi
             <form action={setUserRole} className="space-y-2">{hid}
               <label className="label" htmlFor="role">Role</label>
               <div className="flex gap-2">
-                <select id="role" className="input" name="role" defaultValue={u.role} disabled={self}>{ROLES.map((r) => <option key={r.role} value={r.role}>{r.label}</option>)}</select>
-                <button className="btn" disabled={self}><Shield className="h-4 w-4" />Change</button>
+                <select id="role" className="input" name="role" defaultValue={u.role} disabled={self || u.role === 'PATIENT'}>{ROLES.filter((r) => (u.role === 'PATIENT') === (r.role === 'PATIENT')).map((r) => <option key={r.role} value={r.role}>{r.label}</option>)}</select>
+                <button className="btn" disabled={self || u.role === 'PATIENT'}><Shield className="h-4 w-4" />Change</button>
               </div>
               <p className="text-xs text-muted-foreground">{self ? 'Another admin changes your role.' : <>{ROLES.find((r) => r.role === u.role)?.summary} <Link className="text-primary hover:underline" href="/guide/roles">See all permissions</Link></>}</p>
             </form>
