@@ -25,7 +25,8 @@ const QRD_SECTIONS: [string, string][] = [
   ['6.4', 'Special precautions for storage'], ['6.5', 'Nature and contents of container'], ['6.6', 'Special precautions for disposal'], ['7', 'Marketing authorisation holder'],
   ['8', 'Marketing authorisation number'], ['9', 'Date of first authorisation'], ['10', 'Date of revision of the text'],
 ];
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+/** Lower-case words, plural endings dropped ("Therapeutic indication" is the same title as "…indications"). */
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z]+/g, ' ').trim().split(' ').map((w) => w.replace(/s$/, '')).join(' ');
 
 /** The section a heading line opens, or null: a Markdown heading, a QRD SmPC section, or an annex/labelling/leaflet part. */
 export function headingOf(line: string): string | null {
@@ -42,48 +43,91 @@ export function headingOf(line: string): string | null {
   return def ? `${def[0]}${def[0].includes('.') ? '' : '.'} ${def[1]}` : null;
 }
 
+type Passage = { page: number | null; section: string | null; text: string };
+
+/** Passages of ~TARGET chars from one stretch of text, cut on paragraph or sentence boundaries, overlapping by OVERLAP. */
+function split(text: string): string[] {
+  const out: string[] = [];
+  let start = 0;
+  while (start < text.length) {
+    let end = Math.min(text.length, start + TARGET);
+    if (end < text.length) {
+      const window = text.slice(start + TARGET * 0.6, end);
+      const cut = Math.max(window.lastIndexOf('\n\n'), window.lastIndexOf('. '));
+      if (cut > 0) end = start + Math.floor(TARGET * 0.6) + cut + 1;
+    }
+    out.push(text.slice(start, end));
+    if (end >= text.length) break;
+    start = Math.max(end - OVERLAP, start + 1);
+  }
+  return out;
+}
+
 /**
  * Split text into passages of ~TARGET chars on paragraph/sentence boundaries, keeping page numbers
- * and section headings. Sections are found by position and never change the text or the passage
- * boundaries, so re-sectioning a document keeps its passages (and every link to them).
+ * and sections. A passage never spans a heading: each section starts a passage of its own, so a short
+ * section (4.3 Contraindications is often one paragraph) gets its own passage instead of disappearing
+ * inside the one before it. A heading with nothing under it ("4. CLINICAL PARTICULARS" before 4.1)
+ * joins the passage that follows.
  */
-export function chunkText(text: string): { page: number | null; section: string | null; text: string }[] {
+export function chunkText(text: string): Passage[] {
   const pages = text.includes('\f') ? text.split('\f') : [text];
   const paged = pages.length > 1;
-  const out: { page: number | null; section: string | null; text: string }[] = [];
+  const out: Passage[] = [];
   let section: string | null = null;
   pages.forEach((pageText, i) => {
     const clean = pageText.replace(/-\n(\w)/g, '$1').replace(/[ \t]*\n[ \t]*/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
     if (!clean) return;
-    // Headings on this page, by offset.
-    const heads: { at: number; name: string }[] = [];
-    let off = 0;
+    // The page in stretches, each under one section: the start (still in the section from the page before), then one per heading.
+    const parts: { section: string | null; text: string }[] = [{ section, text: '' }];
     for (const line of clean.split('\n')) {
       const h = headingOf(line);
-      if (h) heads.push({ at: off, name: h });
-      off += line.length + 1;
-    }
-    const sectionAt = (pos: number) => heads.filter((h) => h.at <= pos).at(-1)?.name ?? section;
-    let start = 0;
-    while (start < clean.length) {
-      let end = Math.min(clean.length, start + TARGET);
-      if (end < clean.length) {
-        const window = clean.slice(start + TARGET * 0.6, end);
-        const cut = Math.max(window.lastIndexOf('\n\n'), window.lastIndexOf('. '));
-        if (cut > 0) end = start + Math.floor(TARGET * 0.6) + cut + 1;
+      const last = parts.at(-1)!;
+      // A heading opens a stretch, unless the current one is only headings so far (it then takes the more specific section).
+      if (h && last.text.trim() && !last.text.trim().split('\n').every((l) => headingOf(l))) parts.push({ section: h, text: `${line}\n` });
+      else {
+        if (h) last.section = h;
+        last.text += `${line}\n`;
       }
-      const raw = clean.slice(start, end);
-      // A passage belongs to the section it opens in, or to the last one that starts within its first lines (the most specific).
-      const early = heads.filter((h) => h.at >= start && h.at < start + 200).at(-1);
-      const own = early?.name ?? sectionAt(start);
-      const piece = raw.replace(/^#{1,4}\s+/gm, '').replace(/\s+/g, ' ').trim();
-      if (piece.length > 40) out.push({ page: paged ? i + 1 : null, section: own, text: piece });
-      if (end >= clean.length) break;
-      start = Math.max(end - OVERLAP, start + 1);
     }
-    section = sectionAt(clean.length);
+    for (const part of parts) {
+      for (const raw of split(part.text.trim())) {
+        const piece = raw.replace(/^#{1,4}\s+/gm, '').replace(/\s+/g, ' ').trim();
+        if (piece.length > 40 || (piece && part.section !== section)) out.push({ page: paged ? i + 1 : null, section: part.section, text: piece });
+      }
+      section = part.section;
+    }
   });
   return out;
+}
+
+/**
+ * Where each earlier passage's text went after a re-chunk: the new passage that holds its start,
+ * middle or end, else the one holding most of it (passages are whitespace-normalised slices of the same
+ * text, so one is found unless the source text itself changed). Passages with no match are left out: a link to them opens the
+ * document rather than an unrelated passage.
+ */
+export function carryOver(before: { id: string; text: string; aliases?: string[] }[], after: { id: string; text: string }[]): Map<string, string[]> {
+  const moved = new Map<string, string[]>();
+  for (const o of before) {
+    const t = o.text;
+    const mid = Math.max(0, Math.floor(t.length / 2) - 40);
+    const probes = [t.slice(mid, mid + 80), t.slice(0, 80), t.slice(-80)].filter((p) => p.length >= 30);
+    let hit = probes.map((p) => after.find((n) => n.text.includes(p))).find(Boolean);
+    if (!hit) {
+      // Cut up by the new boundaries (or led by a stray page number): the passage holding most of it, by short windows across the text.
+      const len = Math.min(40, t.length - 8);
+      const votes = new Map<(typeof after)[number], number>();
+      const starts = len >= 24 ? [...Array(Math.floor((t.length - len) / 20) + 1).keys()].map((k) => k * 20).concat(t.length - len) : [];
+      for (const at of starts) {
+        const n = after.find((a) => a.text.includes(t.slice(at, at + len)));
+        if (n) votes.set(n, (votes.get(n) ?? 0) + 1);
+      }
+      hit = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0];
+    }
+    if (hit) moved.set(hit.id, [...(moved.get(hit.id) ?? []), o.id, ...(o.aliases ?? [])]);
+  }
+  return moved;
 }
 
 export async function ingestDocument(id: string): Promise<{ chunks: number; error?: string }> {
@@ -106,7 +150,7 @@ export async function ingestDocument(id: string): Promise<{ chunks: number; erro
     pageCount = text.includes('\f') ? text.split('\f').length : 0;
     const chunks = chunkText(text);
     // Same passages as before (only sections or pages differ): update in place, so every citation link to them keeps working.
-    const existing = await prisma.kbChunk.findMany({ where: { documentId: id }, orderBy: { ordinal: 'asc' }, select: { id: true, text: true } });
+    const existing = await prisma.kbChunk.findMany({ where: { documentId: id }, orderBy: { ordinal: 'asc' }, select: { id: true, text: true, aliases: true } });
     if (existing.length === chunks.length && existing.every((e, i) => e.text === chunks[i]!.text)) {
       await prisma.$transaction([
         ...existing.map((e, i) => prisma.kbChunk.update({ where: { id: e.id }, data: { section: chunks[i]!.section, page: chunks[i]!.page } })),
@@ -115,12 +159,16 @@ export async function ingestDocument(id: string): Promise<{ chunks: number; erro
       log.info({ id, chunks: chunks.length }, 'kb document re-sectioned in place');
       return { chunks: chunks.length };
     }
-    await prisma.$transaction([
-      prisma.kbChunk.deleteMany({ where: { documentId: id } }),
-      prisma.kbChunk.createMany({ data: chunks.map((c, i) => ({ documentId: id, ordinal: i, page: c.page, section: c.section, text: c.text })) }),
-      prisma.kbDocument.update({ where: { id }, data: { text, pageCount, status: 'READY', error: null } }),
-    ]);
-    log.info({ id, chunks: chunks.length, pageCount }, 'kb document ingested');
+    // New passage boundaries: the earlier passages' IDs become aliases of the passages now holding their text, so links to them still land.
+    const carried = await prisma.$transaction(async (tx) => {
+      await tx.kbChunk.deleteMany({ where: { documentId: id } });
+      const created = await tx.kbChunk.createManyAndReturn({ data: chunks.map((c, i) => ({ documentId: id, ordinal: i, page: c.page, section: c.section, text: c.text })), select: { id: true, text: true } });
+      const moved = carryOver(existing, created);
+      for (const [to, aliases] of moved) await tx.kbChunk.update({ where: { id: to }, data: { aliases: [...new Set(aliases)] } });
+      await tx.kbDocument.update({ where: { id }, data: { text, pageCount, status: 'READY', error: null } });
+      return [...moved.values()].reduce((n, a) => n + a.length, 0);
+    }, { timeout: 60_000 });
+    log.info({ id, chunks: chunks.length, pageCount, carried, before: existing.length }, 'kb document ingested');
     return { chunks: chunks.length };
   } catch (e) {
     const error = (e as Error).message.slice(0, 500);

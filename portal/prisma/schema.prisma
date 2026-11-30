@@ -260,8 +260,11 @@ model KbChunk {
   section    String?
   page       Int?
   text       String
+  /// IDs of earlier passages whose text this one now holds (a re-ingest that moved passage boundaries), so their citation links still resolve.
+  aliases    String[]   @default([])
 
   @@index([documentId])
+  @@index([aliases], type: Gin)
 }
 
 // ============== ASSISTANT (platform, from erena Warsay) ==============

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { ListTree, X } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, hasRole } from '@/lib/require-auth';
@@ -39,7 +39,8 @@ function marked(text: string, q: string | undefined) {
 /**
  * One knowledge-base document: its outline (sections with passage counts), search within it, and
  * its passages a page at a time. Citations link to a passage as `#p-<id>`; `?passage=<id>` opens
- * the page that holds it (PassageAnchor sends older links there).
+ * the page that holds it (PassageAnchor sends older links there), and an ID retired by a re-ingest
+ * opens the passage that now holds its text.
  */
 export default async function KnowledgeDoc({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ q?: string; section?: string; page?: string; passage?: string }> }) {
   const [{ id }, sp, user] = await Promise.all([params, searchParams, requireAuth('NURSE')]);
@@ -49,7 +50,9 @@ export default async function KnowledgeDoc({ params, searchParams }: { params: P
   const section = sp.section || undefined;
 
   // A linked passage opens on its own page, unfiltered.
-  const target = sp.passage ? await prisma.kbChunk.findFirst({ where: { id: sp.passage, documentId: id }, select: { ordinal: true } }) : null;
+  const target = sp.passage ? await prisma.kbChunk.findFirst({ where: { documentId: id, OR: [{ id: sp.passage }, { aliases: { has: sp.passage } }] }, select: { id: true, ordinal: true } }) : null;
+  // A passage from before a re-ingest moved the boundaries: open the passage that now holds its text.
+  if (target && target.id !== sp.passage) redirect(`/knowledge/${id}?passage=${target.id}#p-${target.id}`);
   const filtered = !target && (q || section);
   const page = target ? Math.floor(target.ordinal / PAGE) + 1 : pageParam(sp.page);
 

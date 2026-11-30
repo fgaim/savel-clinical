@@ -11,9 +11,15 @@ import { useRouter } from 'next/navigation';
 export function PassageAnchor({ docId }: { docId: string }) {
   const router = useRouter();
   useEffect(() => {
-    const id = window.location.hash.match(/^#p-([\w-]+)$/)?.[1];
-    if (!id || document.getElementById(`p-${id}`)) return;
-    router.replace(`/knowledge/${docId}?passage=${encodeURIComponent(id)}#p-${id}`);
+    const open = () => {
+      const id = window.location.hash.match(/^#p-([\w-]+)$/)?.[1];
+      if (!id || document.getElementById(`p-${id}`)) return;
+      router.replace(`/knowledge/${docId}?passage=${encodeURIComponent(id)}#p-${id}`);
+    };
+    open();
+    // A link to another passage of this document changes only the hash.
+    window.addEventListener('hashchange', open);
+    return () => window.removeEventListener('hashchange', open);
   }, [docId, router]);
   return null;
 }
