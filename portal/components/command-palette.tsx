@@ -11,7 +11,7 @@ import { Command } from 'cmdk';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   Search, Loader2, CornerDownLeft, UserRound, TriangleAlert, BookOpen, CalendarCheck2, ListTodo, Users, MessagesSquare,
-  Newspaper, ChartColumnBig, Scale, FlaskConical, Settings, type LucideIcon,
+  Newspaper, ChartColumnBig, Scale, FlaskConical, Settings, Clapperboard, type LucideIcon,
 } from 'lucide-react';
 
 type Hit = { kind: 'patient' | 'flag' | 'kb'; id: string; title: string; subtitle?: string; href: string; severity?: 'RED' | 'AMBER' | 'INFO' };
@@ -26,6 +26,7 @@ const PAGES: { label: string; href: string; icon: LucideIcon; keywords?: string 
   { label: 'Rules', href: '/rules', icon: Scale, keywords: 'thresholds versions approval' },
   { label: 'Knowledge base', href: '/knowledge', icon: BookOpen, keywords: 'eular ema pubmed guideline' },
   { label: 'Evaluation', href: '/eval', icon: FlaskConical, keywords: 'metrics precision recall' },
+  { label: 'Journey replay', href: '/journeys', icon: Clapperboard, keywords: 'demo story timeline replay year' },
   { label: 'Settings', href: '/settings', icon: Settings },
 ];
 

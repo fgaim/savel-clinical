@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import {
+import { Clapperboard,
   FileText, RefreshCw, Activity, ClipboardPlus, Pencil, Archive, Undo2, Pill, FlaskConical, TriangleAlert, CalendarClock, ArrowUpRight, ArrowDownRight, ArrowRight, NotebookText, ClipboardList, Stethoscope, Phone, UserRound, Sparkles, Quote,
 } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
@@ -114,6 +114,7 @@ export default async function PatientPage({ params, searchParams }: { params: Pr
         {monitored && <Link href={`/patients/${p.id}/assess`} className="btn"><ClipboardPlus className="h-4 w-4" />Record assessment</Link>}
         <AskAssistant kind="patient" id={p.id} label={`${p.syntheticId} ${p.givenName} ${p.familyName}`} />
         {monitored && <form action={reevaluatePatient}><input type="hidden" name="patientId" value={p.id} /><SubmitButton className="btn" pendingText="Evaluating…" title="Run the active rule set for this patient now"><RefreshCw className="h-4 w-4" />Re-run rules</SubmitButton></form>}
+        <Link href={`/journeys/${p.id}`} className="btn btn-ghost" title="Replay the past year week by week, with flags as the nightly run raised them"><Clapperboard className="h-4 w-4" />Replay year</Link>
         <Link href={`/patients/${p.id}/edit`} className="btn btn-ghost" title="Details, patient portal, record status"><Pencil className="h-4 w-4" />Edit</Link>
       </PageHeader>
 

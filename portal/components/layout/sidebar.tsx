@@ -6,7 +6,7 @@ import { useState, useRef, useEffect, Fragment } from 'react';
 import {
   LayoutDashboard, Users, BookOpen, Shield, PanelLeftClose, PanelLeftOpen, X, Menu, Settings, LogOut, ChevronUp, Triangle, UserRound,
   LifeBuoy, SlidersHorizontal, Database, Gauge, ScrollText, FlaskConical, ArrowLeft, Bell, MessageSquareText, MessagesSquare, CalendarClock,
-  Activity, CalendarCheck2, ListTodo, Scale, ChartColumnBig, Newspaper, HeartPulse, ClipboardList, NotebookPen, CalendarDays, Search, VenetianMask, Undo2, type LucideIcon,
+  Activity, CalendarCheck2, ListTodo, Scale, ChartColumnBig, Newspaper, HeartPulse, ClipboardList, NotebookPen, CalendarDays, Search, VenetianMask, Undo2, Clapperboard, type LucideIcon,
 } from 'lucide-react';
 import { ThemeMenu } from '@/components/theme-picker';
 import { Logo, Wordmark } from '@/components/logo';
@@ -75,6 +75,7 @@ function groupsFor(area: ShellArea, c: NavCounts): { top: Item[]; groups: Group[
       { id: 'insight', title: 'Insights', hint: 'How the cohort is doing', items: [
         { href: '/cohort', label: 'Cohort insights', icon: ChartColumnBig, clinician: true },
         { href: '/eval', label: 'Evaluation', icon: FlaskConical, clinician: true },
+        { href: '/journeys', label: 'Journey replay', icon: Clapperboard },
       ] },
       { id: 'logic', title: 'Clinical logic', hint: 'Rules and evidence behind every flag', items: [
         { href: '/rules', label: 'Rules', icon: Scale, badge: c.rulesReview },

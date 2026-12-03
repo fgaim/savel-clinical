@@ -7,7 +7,7 @@ For partners, incubators, grant reviewers and investors. Every patient is synthe
 1. `docker compose up -d` and open <http://localhost:3200>.
 2. Sign in with **your own admin account** (the sign-in page lists no demo accounts) → Admin → Synthetic data:
    - if the cohort is behind today, **Shift … days forward**;
-   - **Prepare demo content** (pre-visit briefs, explanations, clinic brief, evaluation, about 5 minutes and well under a dollar with the default models).
+   - **Prepare demo content** (pre-visit briefs, explanations, clinic brief, evaluation, and a synthetic review history for the override rates; about 5 minutes and well under a dollar with the default models).
 3. Optional, for a frozen demo: Admin → Configuration → Pipeline → **Demo mode: serve cached AI outputs**.
 
 Every role below is reached from **Demo personas** in the sidebar: *Load* a persona, and **Return to …** in the amber banner. Switches last up to 2 hours and are audited under your own account.
@@ -31,10 +31,16 @@ Every role below is reached from **Demo personas** in the sidebar: *Load* a pers
 
 - **Record an assessment** (optional, 30 s): enter joint counts, CRP and the globals; DAS28-CRP and CDAI compute as you type. Save: the rules re-run and a flag opens or resolves on the spot. A mistyped entry is retracted with a reason and stays in the record, struck through. Edit shows the record's lifecycle: details, patient-portal invite, close or mark entered in error (never deleted to correct it).
 
+### 3b. A year in a minute (1 min) · **Journey replay**
+
+- Pick a story (one per rule, e.g. **Safety labs slipping** or **Flare after tapering**) and press **Play** at 4×. The record fills in week by week; the rules re-run every night on what was known that day; playback pauses when a flag opens.
+- The flag card says when it opened relative to the next rheumatologist visit ("raised 7 days before the visit"), and, because the cohort is synthetic, when the simulated condition really began. The faint purple line is the simulation's true disease activity: what the measurements are noisy readings of.
+- Read-only and deterministic: no model is called, nothing is written. Any patient can be replayed from **Replay year** on their page.
+
 ### 4. Why is this patient flagged? (2 min) · open a red flag
 
 - The prompt for review ("possible under-treatment, consider treatment review"), the computed values, the triggering data, the **rule and its version**, the guideline passage, and a plain-language explanation.
-- **Acknowledge / snooze / dismiss with a reason**, comment with @mention, assign to the nurse: everything in the audit trail.
+- **Acknowledge / snooze / dismiss** with a reason from a fixed list (patient's choice, contraindication, already addressed, record incomplete, rule does not fit…), comment with @mention, assign to the nurse: everything in the audit trail.
 - **Ask the assistant**: "What does the guideline say, and has this happened before?" It answers with citations, and says so when the sources don't support an answer.
 
 ### 5. The clinic, and the money (1 min) · **Cohort insights**
@@ -43,8 +49,8 @@ Every role below is reached from **Demo personas** in the sidebar: *Load* a pers
 
 ### 6. Trust, governance and validation (1.5 min)
 
-- **Rules**: thresholds are versioned configuration. Version **1.2.0** waits in review (drafted by Dr. Lindholm: R2 also prompts a response assessment when nobody has assessed a treatment change 3 months on). Or, as a clinician, draft your own (e.g. tapering review after 12 months instead of 6). Show the diff and the **backtest** (flags added and removed; precision and recall against ground truth). Then load **Dr. Helena Engström (Clinical lead)** to approve: the two-person rule.
-- **Evaluation**: rules precision, recall and lead time against ground truth from the latent simulation, pooled over 13 dates across the past year; extraction baseline vs LLM; 100% of kept summary claims sourced; verifier catch rate on planted false claims; Q&A citation accuracy; cost per patient-month per model, including local models.
+- **Rules**: thresholds are versioned configuration. The version history shows 1.2.0 (R2 response assessment) and 1.3.0 (safety rules R9–R12: pre-treatment screening, pregnancy and teratogens, vaccinations, JAK inhibitor risk), each drafted, backtested and approved. As a clinician, draft your own (e.g. tapering review after 12 months instead of 6). Show the diff and the **backtest** (flags added and removed; precision and recall against ground truth). Then load **Dr. Helena Engström (Clinical lead)** to approve: the two-person rule.
+- **Evaluation**: rules precision, recall and lead time against ground truth from the latent simulation, pooled over 13 dates across the past year; extraction baseline vs LLM; 100% of kept summary claims sourced; verifier catch rate on planted false claims; Q&A citation accuracy; cost per patient-month per model, including local models. **Clinician overrides**: per rule, how often flags are dismissed and why, next to precision; "rule or record" dismissals point at what to fix (the demo history is synthetic and labelled so).
 
 ### 7. The patient side (30 s) · load a **patient** persona
 

@@ -46,7 +46,14 @@ function cssVar(name: string, fallback: string) {
 
 const fmt = (t: number) => new Date(t).toISOString().slice(0, 10);
 
-export function PatientTimeline({ data, initialYears = 3 }: { data: TimelineData; initialYears?: number }) {
+/**
+ * Replay mode (journey demo): a fixed time range that the data fills in as the date advances,
+ * ongoing treatments drawn up to the replay date, no animation between frames, the date marker
+ * labelled with the date, and the simulated (latent) disease activity as a faint reference line.
+ */
+export type TimelineReplay = { min: string; max: string; latent?: { t: string; v: number }[]; /** Drug lanes, fixed for the whole replay so the chart does not jump. */ drugs?: string[] };
+
+export function PatientTimeline({ data, initialYears = 3, replay }: { data: TimelineData; initialYears?: number; replay?: TimelineReplay }) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
   const { resolvedTheme } = useTheme();
@@ -54,10 +61,11 @@ export function PatientTimeline({ data, initialYears = 3 }: { data: TimelineData
   const [metric, setMetric] = useState<'das' | 'cdai'>('das');
 
   const drugs = useMemo(() => {
+    if (replay?.drugs) return replay.drugs;
     const first = new Map<string, number>();
     for (const m of data.meds) first.set(m.drug, Math.min(first.get(m.drug) ?? Infinity, new Date(m.start).getTime()));
     return [...first.entries()].sort((a, b) => a[1] - b[1]).map(([d]) => d);
-  }, [data.meds]);
+  }, [data.meds, replay?.drugs]);
   const lanes = useMemo(() => [...drugs, 'Visits'], [drugs]);
   const laneHeight = 26;
   const height = 330 + lanes.length * laneHeight + 70;
@@ -94,28 +102,32 @@ export function PatientTimeline({ data, initialYears = 3 }: { data: TimelineData
       { from: 10, to: 22, color: BANDS[2]!.color, label: 'Moderate' }, { from: 22, to: 80, color: BANDS[3]!.color, label: 'High' },
     ];
     const all = [...data.das, ...data.cdai, ...data.visits.map((v) => ({ t: v.t })), ...data.meds.map((m) => ({ t: m.start }))].map((p) => new Date(p.t).getTime());
-    const minT = Math.min(...all, Date.now() - 365 * 86_400_000);
-    const maxT = Math.max(new Date(data.today).getTime() + 30 * 86_400_000, ...all);
-    const startPct = Math.max(0, 100 - ((initialYears * 365 * 86_400_000) / (maxT - minT)) * 100);
+    const todayT = new Date(data.today).getTime();
+    const minT = replay ? new Date(replay.min).getTime() : Math.min(...all, Date.now() - 365 * 86_400_000);
+    const maxT = replay ? new Date(replay.max).getTime() : Math.max(todayT + 30 * 86_400_000, ...all);
+    const startPct = replay ? 0 : Math.max(0, 100 - ((initialYears * 365 * 86_400_000) / (maxT - minT)) * 100);
+    const ongoingEnd = replay ? todayT : maxT;
+    const latent = metric === 'das' ? (replay?.latent ?? []) : [];
     const topH = 250;
     const laneTop = 30 + topH + 40;
     const lanesH = lanes.length * laneHeight;
 
     c.setOption({
-      animation: true,
+      animation: !replay,
       animationDuration: 500,
       textStyle: { fontFamily: 'inherit', color: fg },
       grid: [
         { left: 132, right: 56, top: 30, height: topH },
         { left: 132, right: 56, top: laneTop, height: lanesH },
       ],
-      legend: { top: 0, right: 56, textStyle: { color: muted, fontSize: 11 }, itemWidth: 14, itemHeight: 8, data: [metric === 'das' ? 'DAS28-CRP' : 'CDAI', 'CRP (mg/L)', 'Flag onset'] },
+      legend: { top: 0, right: 56, textStyle: { color: muted, fontSize: 11 }, itemWidth: 14, itemHeight: 8, data: [metric === 'das' ? 'DAS28-CRP' : 'CDAI', 'CRP (mg/L)', replay ? 'Flag opened' : 'Flag onset', ...(latent.length ? ['Simulated true activity'] : [])] },
       tooltip: {
         trigger: 'item', backgroundColor: card, borderColor: border, textStyle: { color: fg, fontSize: 12 }, confine: true,
         formatter: (p: { seriesName: string; data: { value: unknown[]; name?: string; label?: string } }) => {
           const v = p.data.value;
           if (p.seriesName === 'Medications') return `<b>${p.data.name}</b><br/>${p.data.label}<br/>${fmt(v[1] as number)} → ${v[4] ? 'ongoing' : fmt(v[2] as number)}`;
           if (p.seriesName === 'Visits' || p.seriesName === 'Patient-reported') return `<b>${p.data.label}</b><br/>${fmt(v[0] as number)}`;
+          if (p.seriesName === 'Flag opened') return `<b>${p.data.label}</b><br/>opened ${fmt(v[0] as number)}`;
           if (p.seriesName === 'Flag onset') return `<b>${p.data.label}</b><br/>condition since ${fmt(v[0] as number)}<br/><span style="color:${muted}">click to open the flag</span>`;
           return `<b>${p.seriesName}</b> ${v[1]}<br/>${fmt(v[0] as number)}`;
         },
@@ -139,14 +151,19 @@ export function PatientTimeline({ data, initialYears = 3 }: { data: TimelineData
           name: metric === 'das' ? 'DAS28-CRP' : 'CDAI', type: 'line', xAxisIndex: 0, yAxisIndex: 0, symbol: 'circle', symbolSize: 7, lineStyle: { width: 2.2, color: primary }, itemStyle: { color: primary, borderColor: card, borderWidth: 1.5 },
           data: series.map((p) => ({ value: [new Date(p.t).getTime(), p.v], id: p.id })),
           markArea: { silent: true, data: bands.map((b) => [{ yAxis: b.from, itemStyle: { color: b.color }, label: { show: true, position: 'insideLeft', formatter: b.label, color: muted, fontSize: 10, offset: [-124, 0] } }, { yAxis: Math.min(b.to, Math.ceil(yMax)) }]) },
-          markLine: { silent: true, symbol: 'none', lineStyle: { color: muted, type: 'dashed', opacity: 0.7 }, label: { formatter: 'today', color: muted, fontSize: 10 }, data: [{ xAxis: new Date(data.today).getTime() }] },
+          markLine: { silent: true, symbol: 'none', lineStyle: { color: muted, type: 'dashed', opacity: 0.7 }, label: { formatter: replay ? fmt(todayT) : 'today', position: replay ? 'start' : 'end', color: replay ? fg : muted, fontSize: 10 }, data: [{ xAxis: todayT }] },
         },
         {
           name: 'CRP (mg/L)', type: 'line', xAxisIndex: 0, yAxisIndex: 1, symbol: 'emptyCircle', symbolSize: 4, lineStyle: { width: 1, type: 'dashed', color: '#94a3b8' }, itemStyle: { color: '#94a3b8' },
           data: data.crp.map((p) => ({ value: [new Date(p.t).getTime(), p.v], id: p.id })),
         },
+        ...(latent.length ? [{
+          name: 'Simulated true activity', type: 'line', xAxisIndex: 0, yAxisIndex: 0, symbol: 'none', smooth: true, silent: true, z: 1,
+          lineStyle: { width: 6, color: '#c026d3', opacity: 0.18 }, itemStyle: { color: '#c026d3' },
+          data: latent.filter((l) => new Date(l.t).getTime() <= todayT).map((l) => [new Date(l.t).getTime(), l.v]),
+        }] : []),
         {
-          name: 'Flag onset', type: 'scatter', xAxisIndex: 0, yAxisIndex: 0, symbol: 'pin', symbolSize: 22, z: 5,
+          name: replay ? 'Flag opened' : 'Flag onset', type: 'scatter', xAxisIndex: 0, yAxisIndex: 0, symbol: 'pin', symbolSize: 22, z: 5,
           data: data.flags.map((f) => ({ value: [new Date(f.onset).getTime(), Math.ceil(yMax) - 0.4], id: `flag:${f.id}`, label: `${f.ruleId} ${f.title}`, itemStyle: { color: SEV_COLOR[f.severity] } })),
           itemStyle: { color: SEV_COLOR.AMBER },
         },
@@ -165,7 +182,7 @@ export function PatientTimeline({ data, initialYears = 3 }: { data: TimelineData
           labelLayout: { hideOverlap: true },
           data: data.meds.map((m) => ({
             name: m.drug, label: m.label, short: m.label.replace(/^\S+\s/, ''),
-            value: [drugs.indexOf(m.drug), new Date(m.start).getTime(), m.end ? new Date(m.end).getTime() : maxT, m.id, m.end ? 0 : 1],
+            value: [drugs.indexOf(m.drug), Math.max(new Date(m.start).getTime(), minT), m.end ? new Date(m.end).getTime() : ongoingEnd, m.id, m.end ? 0 : 1],
             id: m.id,
             itemStyle: { color: CLASS_COLOR[m.cls] ?? '#64748b', opacity: m.reduced ? 0.45 : 0.9 },
           })),
@@ -181,7 +198,7 @@ export function PatientTimeline({ data, initialYears = 3 }: { data: TimelineData
       ],
     }, true);
     c.resize({ height });
-  }, [data, metric, resolvedTheme, drugs, lanes, height, initialYears]);
+  }, [data, metric, resolvedTheme, drugs, lanes, height, initialYears, replay]);
 
   return (
     <div>
@@ -193,6 +210,7 @@ export function PatientTimeline({ data, initialYears = 3 }: { data: TimelineData
         </div>
         {Object.entries(CLASS_COLOR).map(([k, c]) => <span key={k} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm" style={{ background: c }} />{k}</span>)}
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-violet-600/45" />reduced dose</span>
+        {replay?.latent?.length ? <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-4 rounded-sm bg-fuchsia-600/30" />simulated true activity (synthetic ground truth)</span> : null}
         <span className="ml-auto hidden sm:inline">Scroll the bar below to move in time · Shift + wheel to zoom · click a point to open its record</span>
       </div>
       <div ref={ref} style={{ height }} className="w-full" role="img" aria-label="Disease activity, medications, visits and flags over time" />
