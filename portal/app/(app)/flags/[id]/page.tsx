@@ -18,6 +18,8 @@ import { guidelinePassage } from '@/clinical/explain';
 import { ageOn, drugLabel, RULE_SHORT } from '@/clinical/format';
 import { safetyValue } from '@/clinical/safety';
 import { codeLabel } from '@/clinical/sources';
+import { reviewReasonText } from '@/clinical/dismissal';
+import { DismissReasons } from '@/components/clinical/dismiss-reasons';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -26,7 +28,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 const SAVED: Record<string, string> = { acknowledge: 'Acknowledged. It stays on the patient until the condition clears.', snooze: 'Snoozed. It returns when the snooze ends, or sooner if its data changes.', dismiss: 'Dismissed with your reason. It reopens only if its data changes.', reopen: 'Reopened.' };
-const ERR: Record<string, string> = { reason: 'Give a reason to dismiss a flag.', role: 'Only clinicians can dismiss a flag.', assignee: 'That person is not available.', notYours: 'You can only delete your own comments.' };
+const ERR: Record<string, string> = { reason: 'Give a reason to dismiss a flag.', reasonCode: 'Choose a reason to dismiss this flag.', reasonNote: 'Add a short note when the reason is “Other”.', role: 'Only clinicians can dismiss a flag.', assignee: 'That person is not available.', notYours: 'You can only delete your own comments.' };
 
 const label = (k: string) => k.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').toLowerCase();
 
@@ -99,10 +101,10 @@ export default async function FlagPage({ params, searchParams }: { params: Promi
               <span>Last evaluated <Ago date={f.evaluatedAt} /></span>
             </div>
             {f.status !== 'OPEN' && f.reviewedBy && (
-              <p className="mt-3 rounded-lg bg-muted/50 px-3 py-2 text-sm">{f.status === 'DISMISSED' ? 'Dismissed' : f.status === 'SNOOZED' ? 'Snoozed' : 'Acknowledged'} by {f.reviewedBy.name}{f.reviewedBy.title ? ` (${f.reviewedBy.title})` : ''} <Ago date={f.reviewedAt} />{f.reviewReason ? <>: <span className="italic">“{f.reviewReason}”</span></> : ''}{f.snoozedUntil ? <> · until <When date={f.snoozedUntil} /></> : ''}</p>
+              <p className="mt-3 rounded-lg bg-muted/50 px-3 py-2 text-sm">{f.status === 'DISMISSED' ? 'Dismissed' : f.status === 'SNOOZED' ? 'Snoozed' : 'Acknowledged'} by {f.reviewedBy.name}{f.reviewedBy.title ? ` (${f.reviewedBy.title})` : ''} <Ago date={f.reviewedAt} />{f.reviewReasonCode ? <>: <span className="font-medium">{reviewReasonText(f.reviewReasonCode, null)}</span>{f.reviewReason ? <> · <span className="italic">“{f.reviewReason}”</span></> : ''}</> : f.reviewReason ? <>: <span className="italic">“{f.reviewReason}”</span></> : ''}{f.snoozedUntil ? <> · until <When date={f.snoozedUntil} /></> : ''}</p>
             )}
 
-            <div className="mt-5 flex flex-wrap items-end gap-2 border-t border-border pt-4">
+            <div id="review" className="mt-5 flex scroll-mt-24 flex-wrap items-end gap-2 border-t border-border pt-4">
               {f.status !== 'ACKNOWLEDGED' && (
                 <form action={reviewFlag}><input type="hidden" name="id" value={f.id} /><input type="hidden" name="action" value="acknowledge" /><SubmitButton className="btn btn-primary" pendingText="Saving…"><Check className="h-4 w-4" />Acknowledge</SubmitButton></form>
               )}
@@ -113,11 +115,14 @@ export default async function FlagPage({ params, searchParams }: { params: Promi
                 </form>
               )}
               {clinician && f.status !== 'DISMISSED' && (
-                <details className="group">
+                <details key={sp.error ?? 'closed'} className="group" open={sp.error === 'reasonCode' || sp.error === 'reasonNote' || undefined}>
                   <summary className="btn cursor-pointer list-none"><XCircle className="h-4 w-4" />Dismiss…</summary>
-                  <form action={reviewFlag} className="mt-2 flex flex-wrap gap-2"><input type="hidden" name="id" value={f.id} /><input type="hidden" name="action" value="dismiss" />
-                    <input name="reason" required maxLength={500} placeholder="Why, e.g. tapering discussed and declined by patient" className="input h-9 w-80" />
-                    <SubmitButton className="btn btn-danger" pendingText="Saving…">Dismiss</SubmitButton>
+                  <form action={reviewFlag} className="mt-2 w-full max-w-2xl space-y-3 rounded-lg border border-border p-3"><input type="hidden" name="id" value={f.id} /><input type="hidden" name="action" value="dismiss" />
+                    <DismissReasons />
+                    <div className="flex items-center gap-3">
+                      <SubmitButton className="btn btn-danger" pendingText="Saving…">Dismiss</SubmitButton>
+                      <span className="text-xs text-muted-foreground">It reopens if its data changes. Reasons feed the per-rule override rate on the Evaluation page.</span>
+                    </div>
                   </form>
                 </details>
               )}

@@ -634,6 +634,8 @@ model ClinicalFlag {
   reviewedBy           User?        @relation("FlagReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
   reviewedAt           DateTime?
   reviewReason         String?
+  /// Structured dismissal reason (clinical/dismissal.ts); reviewReason holds the optional note.
+  reviewReasonCode     String?
   explanation          String?
   explanationModel     String?
   explanationPromptVer String?
@@ -647,6 +649,7 @@ model ClinicalFlag {
   @@index([status, severity, evaluatedAt])
   @@index([openedAt])
   @@index([ruleId])
+  @@index([reviewReasonCode])
 }
 
 model PreVisitSummary {

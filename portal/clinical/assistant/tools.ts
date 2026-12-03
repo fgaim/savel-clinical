@@ -9,6 +9,7 @@ import { prisma } from '@/lib/prisma';
 import { retrieve } from '@/lib/retrieval';
 import type { Tool } from '@/lib/assistant/tools';
 import { codeLabel, eventUrl } from '@/clinical/sources';
+import { reviewReasonText } from '@/clinical/dismissal';
 
 const PID = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/).describe('Patient id, e.g. SYN-RA-0042');
 const d = (x: Date | null | undefined) => (x ? x.toISOString().slice(0, 10) : '—');
@@ -131,7 +132,7 @@ const getFlag: Tool = {
     const meds = await prisma.medicationStatement.findMany({ where: { id: { in: f.triggeringEventIds } } });
     return [
       `# [${f.ruleId} ${f.title}](/flags/${f.id}) for [${f.patientId} ${f.patient.givenName} ${f.patient.familyName}](/patients/${f.patientId})`,
-      `Rule ${f.ruleId} "${f.ruleName}", version ${f.ruleVersion} (${f.ruleValidationStatus.replace(/_/g, ' ')}), severity ${f.severity.toLowerCase()}, status ${f.status.toLowerCase()}${f.reviewedBy ? ` (reviewed by ${f.reviewedBy.name} ${d(f.reviewedAt)}${f.reviewReason ? `: ${f.reviewReason}` : ''})` : ''}.`,
+      `Rule ${f.ruleId} "${f.ruleName}", version ${f.ruleVersion} (${f.ruleValidationStatus.replace(/_/g, ' ')}), severity ${f.severity.toLowerCase()}, status ${f.status.toLowerCase()}${f.reviewedBy ? ` (reviewed by ${f.reviewedBy.name} ${d(f.reviewedAt)}${f.reviewReason || f.reviewReasonCode ? `: ${reviewReasonText(f.reviewReasonCode, f.reviewReason)}` : ''})` : ''}.`,
       `Prompt for review: ${f.promptForReview}`,
       `Computed values: ${JSON.stringify(f.computedValues)}`,
       `Condition holds since ${d(f.onsetAt)}; opened ${d(f.openedAt)}.`,

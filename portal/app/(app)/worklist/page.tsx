@@ -7,6 +7,7 @@ import { PageHeader, urlWith, SeverityBadge } from '@/components/ui';
 import { Toast } from '@/components/toast';
 import { AutoForm } from '@/components/auto-form';
 import { SearchInput } from '@/components/search-input';
+import { reviewReasonText } from '@/clinical/dismissal';
 import { WorklistTable, type WorklistRow } from '@/components/tables/worklist-table';
 import { worklistWhere, type WorklistFilters } from '@/clinical/worklist';
 import { saveView, deleteView } from '@/clinical/actions';
@@ -41,7 +42,7 @@ export default async function Worklist({ searchParams }: { searchParams: Promise
   ]);
   const rows: WorklistRow[] = flags.map((fl) => ({
     id: fl.id, patientId: fl.patient.id, patient: `${fl.patient.givenName} ${fl.patient.familyName}`, age: ageOn(fl.patient.birthDate), sex: fl.patient.sex, region: fl.patient.region, clinician: fl.patient.primaryClinician?.name ?? null,
-    severity: fl.severity, status: fl.status, ruleId: fl.ruleId, ruleVersion: fl.ruleVersion, title: fl.title, prompt: fl.promptForReview, citation: fl.citationKey,
+    severity: fl.severity, status: fl.status, reason: fl.status === 'DISMISSED' ? reviewReasonText(fl.reviewReasonCode, fl.reviewReason) : null, ruleId: fl.ruleId, ruleVersion: fl.ruleVersion, title: fl.title, prompt: fl.promptForReview, citation: fl.citationKey,
     onset: fl.onsetAt?.toISOString() ?? null, opened: fl.openedAt.toISOString(), das: fl.patient.observations[0]?.valueNum ?? null, category: dasCategory(fl.patient.observations[0]?.valueNum),
     therapy: [...fl.patient.medications].sort((a, b) => (a.drugClass === 'glucocorticoid' ? 1 : 0) - (b.drugClass === 'glucocorticoid' ? 1 : 0)).map((m) => drugLabel(m.drugName)),
     assignees: fl.assignees.map((a) => a.user.name ?? '').filter(Boolean), comments: fl._count.comments,

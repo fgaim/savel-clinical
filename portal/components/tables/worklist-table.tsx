@@ -9,7 +9,7 @@ import type { FlagSeverity, FlagStatus } from '@/generated/prisma/client';
 
 export type WorklistRow = {
   id: string; patientId: string; patient: string; age: number; sex: string; region: string; clinician: string | null;
-  severity: FlagSeverity; status: FlagStatus; ruleId: string; ruleVersion: string; title: string; prompt: string; citation: string;
+  severity: FlagSeverity; status: FlagStatus; reason?: string | null; ruleId: string; ruleVersion: string; title: string; prompt: string; citation: string;
   onset: string | null; opened: string; das: number | null; category: string | null; therapy: string[]; assignees: string[]; comments: number;
 };
 
@@ -28,7 +28,7 @@ export function WorklistTable({ rows, total, page, pageSize, sort, view, filters
     { id: 'flag', accessorKey: 'title', header: 'Review prompt', size: 420, enableHiding: false, enableSorting: false, cell: ({ row: { original: r } }) => (
       <Link href={`/flags/${r.id}`} className="group block min-w-0">
         <div className="truncate font-medium group-hover:text-primary">{r.title}</div>
-        <div className="line-clamp-2 text-xs text-muted-foreground">{r.prompt}</div>
+        <div className="line-clamp-2 text-xs text-muted-foreground">{r.status === 'DISMISSED' && r.reason ? <><span className="font-medium text-foreground/80">Dismissed: {r.reason}</span> · {r.prompt}</> : r.prompt}</div>
         <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground"><span className="chip">{r.ruleId} · v{r.ruleVersion}</span><span className="chip">{r.citation}</span>{r.comments > 0 && <span className="chip">{r.comments} comment{r.comments === 1 ? '' : 's'}</span>}{r.assignees.length > 0 && <span className="chip">→ {r.assignees.join(', ')}</span>}</div>
       </Link>
     ) },

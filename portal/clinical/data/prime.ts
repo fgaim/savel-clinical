@@ -12,17 +12,20 @@ import { buildClinicBrief } from '@/clinical/briefs';
 import { extractNotes } from '@/clinical/extraction/run';
 import { runRiskPipeline } from '@/clinical/risk/model';
 import { runEvaluation } from '@/clinical/eval/harness';
+import { seedSyntheticReviews } from '@/clinical/data/synthetic-reviews';
 
 const log = createLogger('prime');
 
 export async function primeDemo(userId: string | null, progress?: (p: { step: string; done?: number; total?: number }) => void) {
-  const out = { summaries: 0, explanations: 0, extractions: 0, brief: false, risk: false, eval: false };
+  const out = { summaries: 0, explanations: 0, extractions: 0, reviews: 0, brief: false, risk: false, eval: false };
   progress?.({ step: 'risk model' });
   out.risk = (await runRiskPipeline().catch(() => ({ ok: false }))).ok;
   const until = new Date(Date.now() + 3 * 86_400_000);
   const visits = await prisma.appointment.findMany({ where: { startsAt: { gte: new Date(Date.now() - 86_400_000), lt: until } }, select: { patientId: true }, distinct: ['patientId'], take: 40 });
   const demoPatients = (await prisma.user.findMany({ where: { role: 'PATIENT', patientId: { not: null } }, select: { patientId: true } })).map((u) => u.patientId!);
   const ids = [...new Set([...demoPatients, ...visits.map((v) => v.patientId)])];
+  progress?.({ step: 'synthetic review history' });
+  out.reviews = (await seedSyntheticReviews(ids).catch((e) => { log.warn({ err: (e as Error).message }, 'synthetic reviews failed'); return { reviewed: 0 }; })).reviewed;
   for (const [i, id] of ids.entries()) {
     progress?.({ step: 'pre-visit briefs', done: i, total: ids.length });
     try { await generatePreVisitSummary(id, userId); out.summaries++; } catch (e) { log.warn({ id, err: (e as Error).message }, 'brief failed'); }

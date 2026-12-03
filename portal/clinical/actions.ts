@@ -23,6 +23,7 @@ import { runRules } from '@/clinical/rules/run';
 import { scoreQuestionnaire, QUESTIONNAIRES, type QuestionnaireKind } from '@/clinical/portal/questionnaires';
 import { cohortLagDays, reanchorCohort } from '@/clinical/data/cohort';
 import { worklistWhere } from '@/clinical/worklist';
+import { parseDismissal, type DismissReasonCode } from '@/clinical/dismissal';
 
 const back = (formData: FormData, fallback: string) => {
   const b = String(formData.get('back') ?? '');
@@ -34,20 +35,27 @@ export async function reviewFlag(formData: FormData) {
   const user = await requireAuth('NURSE');
   const id = String(formData.get('id'));
   const action = z.enum(['acknowledge', 'dismiss', 'snooze', 'reopen']).parse(formData.get('action'));
-  const reason = String(formData.get('reason') ?? '').trim().slice(0, 500) || null;
-  if (action === 'dismiss' && !hasRole(user.role, 'CLINICIAN')) redirect(`/flags/${id}?error=role`);
-  if (action === 'dismiss' && !reason) redirect(`/flags/${id}?error=reason`);
+  let reason = String(formData.get('reason') ?? '').trim().slice(0, 500) || null;
+  let reasonCode: DismissReasonCode | null = null;
+  if (action === 'dismiss') {
+    if (!hasRole(user.role, 'CLINICIAN')) redirect(`/flags/${id}?error=role`);
+    const d = parseDismissal(formData.get('reasonCode'), formData.get('reason'));
+    if (!d.ok) redirect(`/flags/${id}?error=${d.error}`);
+    reasonCode = d.code;
+    reason = d.note;
+  }
   const days = Number(formData.get('days') ?? 0) || (await settingNumber('clinical.snoozeDays')) || 30;
   const status = action === 'acknowledge' ? 'ACKNOWLEDGED' : action === 'dismiss' ? 'DISMISSED' : action === 'snooze' ? 'SNOOZED' : 'OPEN';
   const f = await prisma.clinicalFlag.update({
     where: { id },
-    data: { status, reviewedById: action === 'reopen' ? null : user.id, reviewedAt: action === 'reopen' ? null : new Date(), reviewReason: action === 'reopen' ? null : reason, snoozedUntil: action === 'snooze' ? new Date(Date.now() + days * 86_400_000) : null },
+    data: { status, reviewedById: action === 'reopen' ? null : user.id, reviewedAt: action === 'reopen' ? null : new Date(), reviewReason: action === 'reopen' ? null : reason, reviewReasonCode: reasonCode, snoozedUntil: action === 'snooze' ? new Date(Date.now() + days * 86_400_000) : null },
     select: { id: true, ruleId: true, ruleVersion: true, patientId: true },
   });
-  await audit(user.id, `flag.${action}`, `flag:${id}`, { ruleId: f.ruleId, ruleVersion: f.ruleVersion, patientId: f.patientId, reason, ...(action === 'snooze' ? { days } : {}) });
+  await audit(user.id, `flag.${action}`, `flag:${id}`, { ruleId: f.ruleId, ruleVersion: f.ruleVersion, patientId: f.patientId, reason, ...(reasonCode ? { reasonCode } : {}), ...(action === 'snooze' ? { days } : {}) });
   invalidateShellCache();
   revalidatePath(`/flags/${id}`);
   revalidatePath('/worklist');
+  revalidatePath('/eval');
   revalidatePath(`/patients/${f.patientId}`);
   redirect(back(formData, `/flags/${id}?saved=${action}`));
 }
@@ -61,9 +69,13 @@ export async function bulkFlags(formData: FormData) {
   const ids = formData.get('all')
     ? (await prisma.clinicalFlag.findMany({ where: worklistWhere(filters, user.id), select: { id: true }, take: 500 })).map((f) => f.id)
     : formData.getAll('ids').map(String).filter(Boolean).slice(0, 500);
+  const rules = new Map((await prisma.clinicalFlag.findMany({ where: { id: { in: ids } }, select: { id: true, ruleId: true, ruleVersion: true, patientId: true } })).map((f) => [f.id, f]));
   const days = (await settingNumber('clinical.snoozeDays')) || 30;
   await prisma.clinicalFlag.updateMany({ where: { id: { in: ids }, status: { in: ['OPEN', 'SNOOZED'] } }, data: op === 'acknowledge' ? { status: 'ACKNOWLEDGED', reviewedById: user.id, reviewedAt: new Date() } : { status: 'SNOOZED', reviewedById: user.id, reviewedAt: new Date(), snoozedUntil: new Date(Date.now() + days * 86_400_000) } });
-  for (const id of ids) await audit(user.id, `flag.${op}`, `flag:${id}`, { bulk: true });
+  for (const id of ids) {
+    const f = rules.get(id);
+    await audit(user.id, `flag.${op}`, `flag:${id}`, { bulk: true, ...(f ? { ruleId: f.ruleId, ruleVersion: f.ruleVersion, patientId: f.patientId } : {}) });
+  }
   invalidateShellCache();
   revalidatePath('/worklist');
   redirect(back(formData, `/worklist?saved=${op}&n=${ids.length}`));

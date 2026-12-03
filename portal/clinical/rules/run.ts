@@ -71,7 +71,7 @@ async function reconcileBatch(batch: PatientTimelineSnapshot[], config: RulesetC
       const snoozeOver = cur.status === 'SNOOZED' && (!cur.snoozedUntil || cur.snoozedUntil <= ref);
       const reopen = cur.status === 'RESOLVED' || ((cur.status === 'DISMISSED' || cur.status === 'SNOOZED') && changed) || snoozeOver;
       if (reopen) {
-        ops.push(prisma.clinicalFlag.update({ where: { id: cur.id }, data: { ...data, status: 'OPEN', openedAt: ref, snoozedUntil: null, resolvedAt: null, reviewedAt: null, reviewedById: null, reviewReason: null, explanation: changed ? null : undefined } }));
+        ops.push(prisma.clinicalFlag.update({ where: { id: cur.id }, data: { ...data, status: 'OPEN', openedAt: ref, snoozedUntil: null, resolvedAt: null, reviewedAt: null, reviewedById: null, reviewReason: null, reviewReasonCode: null, explanation: changed ? null : undefined } }));
         sum.reopened++;
         if (f.severity === 'RED') newRed.push({ patientId: p.id, title: f.title });
       } else if (changed || cur.severity !== f.severity) {

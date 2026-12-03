@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { FlaskConical, Play, ListChecks, Quote, ShieldCheck, MessagesSquare, Sparkles, Gauge, FileText } from 'lucide-react';
+import { FlaskConical, Play, ListChecks, Quote, ShieldCheck, MessagesSquare, Sparkles, Gauge, FileText, UserX } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, hasRole } from '@/lib/require-auth';
 import { runEvaluation } from '@/app/actions';
@@ -10,6 +10,8 @@ import { When, Ago } from '@/components/when';
 import { EChart } from '@/components/clinical/echart';
 import { RULE_SHORT } from '@/clinical/format';
 import type { RuleMetric } from '@/clinical/eval/harness';
+import { overrideStats, type OverrideStats } from '@/clinical/overrides';
+import { DISMISS_REASONS, reasonLabel } from '@/clinical/dismissal';
 
 export const metadata = { title: 'Evaluation' };
 
@@ -26,9 +28,16 @@ type Metrics = {
 
 const pctOrDash = (n: number | null | undefined) => (n == null ? '—' : `${Math.round(n * 100)}%`);
 
-export default async function Eval({ searchParams }: { searchParams: Promise<{ queued?: string; run?: string }> }) {
+const WINDOWS = [30, 90, 365];
+const REASON_COLOR: Record<string, string> = { patient_preference: '#0d9488', adverse_reaction: '#14b8a6', contraindication: '#5eead4', already_addressed: '#0ea5e9', insufficient_data: '#f59e0b', disagree_with_rule: '#dc2626', other: '#94a3b8', none: '#cbd5e1' };
+
+export default async function Eval({ searchParams }: { searchParams: Promise<{ queued?: string; run?: string; window?: string }> }) {
   const [user, sp] = await Promise.all([requireAuth('CLINICIAN'), searchParams]);
-  const runs = await prisma.evalRun.findMany({ orderBy: { createdAt: 'desc' }, take: 12, select: { id: true, createdAt: true, passed: true, rulesVer: true } });
+  const days = WINDOWS.find((d) => String(d) === sp.window) ?? 90;
+  const [runs, overrides] = await Promise.all([
+    prisma.evalRun.findMany({ orderBy: { createdAt: 'desc' }, take: 12, select: { id: true, createdAt: true, passed: true, rulesVer: true } }),
+    overrideStats(days),
+  ]);
   const current = runs.length ? await prisma.evalRun.findUnique({ where: { id: sp.run ?? runs[0]!.id } }) : null;
   const m = current?.metrics as unknown as Metrics | undefined;
   return (
@@ -66,6 +75,8 @@ export default async function Eval({ searchParams }: { searchParams: Promise<{ q
                 </table>
               </div>
             </SectionPanel>
+
+            <Overrides o={overrides} precision={Object.fromEntries(m.rules.perRule.map((r) => [r.ruleId, r.precision]))} run={sp.run} />
 
             <SectionPanel icon={Quote} title="Note extraction" text="Field-level precision and recall on a fixed sample of notes; planted note-vs-record contradictions detected. The regex baseline was written against the simulator's note templates, so it has a home advantage here; on real notes (free phrasing, negation, Swedish shorthand) the LLM is expected to lead.">
               <div className="space-y-3">
@@ -136,5 +147,54 @@ export default async function Eval({ searchParams }: { searchParams: Promise<{ q
         </>
       )}
     </>
+  );
+}
+
+/** Clinician overrides per rule (live, from the audit log): the field counterpart of precision. */
+function Overrides({ o, precision, run }: { o: OverrideStats; precision: Record<string, number | null>; run?: string }) {
+  const used = [...DISMISS_REASONS.map((r) => r.code as string), 'none'].filter((c) => o.total.reasons[c]);
+  const decided = (r: { acknowledged: number; dismissed: number }) => r.acknowledged + r.dismissed;
+  const href = (d: number) => `/eval?window=${d}${run ? `&run=${run}` : ''}`;
+  return (
+    <SectionPanel icon={UserX} title="Clinician overrides" className="xl:col-span-3"
+      text={`How often clinicians dismiss each rule’s flags rather than acknowledge them, and why, over the last ${o.days} days (each flag once, by its latest decision; snoozes are deferrals and not counted). “Rule or record” dismissals point at the rule or the data; patient-specific exceptions do not. Compare with precision against the ground truth: a rule clinicians override often but that scores well may need a clearer prompt rather than new thresholds.`}>
+      <div className="-mt-2 mb-3 flex flex-wrap items-center gap-2 text-xs">
+        {WINDOWS.map((d) => <Link key={d} href={href(d)} className={`rounded-md border px-2 py-0.5 ${d === o.days ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border hover:bg-muted'}`}>{d === 365 ? '1 year' : `${d} days`}</Link>)}
+        <span className="text-muted-foreground">{o.flags} flags decided · override rate {pctOrDash(o.total.overrideRate)}</span>
+        {o.synthetic > 0 && <Badge cls="ml-auto bg-amber-500/10 text-amber-700 dark:text-amber-300">{o.synthetic} of {o.flags} are synthetic demo reviews</Badge>}
+      </div>
+      {!o.perRule.length ? <p className="text-sm text-muted-foreground">No flags acknowledged or dismissed in this period yet.</p> : (
+        <div className="grid gap-5 lg:grid-cols-5">
+          <div className="overflow-x-auto lg:col-span-3">
+            <table className="w-full text-sm">
+              <thead><tr className="border-b border-border text-left text-xs text-muted-foreground"><th className="py-2 font-medium">Rule</th><th className="py-2 text-right font-medium">Acknowledged</th><th className="py-2 text-right font-medium">Dismissed</th><th className="py-2 text-right font-medium">Snoozed</th><th className="py-2 text-right font-medium">Override rate</th><th className="py-2 text-right font-medium" title="Dismissed as “Rule does not fit this patient” or “Record incomplete or incorrect”, as a share of decided flags">Rule or record</th><th className="py-2 text-right font-medium" title="From the selected evaluation run">Precision</th></tr></thead>
+              <tbody>{o.perRule.map((r) => {
+                const sig = r.signals.rule + r.signals.data;
+                const share = decided(r) ? sig / decided(r) : null;
+                return (
+                  <tr key={r.ruleId} className="border-b border-border/60 last:border-0">
+                    <td className="py-1.5"><Link href={`/worklist?rule=${r.ruleId}&status=DISMISSED`} className="font-medium hover:underline">{r.ruleId}</Link> <span className="text-xs text-muted-foreground">{RULE_SHORT[r.ruleId]}</span></td>
+                    <td className="py-1.5 text-right tabular-nums">{r.acknowledged}</td>
+                    <td className="py-1.5 text-right tabular-nums">{r.dismissed}</td>
+                    <td className="py-1.5 text-right tabular-nums text-muted-foreground">{r.snoozed}</td>
+                    <td className="py-1.5 text-right font-medium tabular-nums">{pctOrDash(r.overrideRate)}</td>
+                    <td className={`py-1.5 text-right tabular-nums ${share != null && share >= 0.2 ? 'font-medium text-red-600' : ''}`}>{sig ? `${sig} · ${pctOrDash(share)}` : '—'}</td>
+                    <td className="py-1.5 text-right tabular-nums text-muted-foreground">{pctOrDash(precision[r.ruleId])}</td>
+                  </tr>
+                );
+              })}</tbody>
+            </table>
+          </div>
+          <div className="lg:col-span-2">
+            <EChart label="Dismissals by reason" height={Math.max(200, 26 * o.perRule.length + 70)} option={{
+              grid: { left: 40, right: 12, top: 8, bottom: 70 }, tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+              legend: { bottom: 0, left: 0, itemWidth: 10, itemHeight: 10, textStyle: { fontSize: 11 } },
+              yAxis: { type: 'category', inverse: true, data: o.perRule.map((r) => r.ruleId) }, xAxis: { type: 'value', minInterval: 1 },
+              series: used.map((c) => ({ name: reasonLabel(c === 'none' ? null : c), type: 'bar', stack: 'r', color: REASON_COLOR[c], data: o.perRule.map((r) => r.reasons[c] ?? 0) })),
+            }} />
+          </div>
+        </div>
+      )}
+    </SectionPanel>
   );
 }
