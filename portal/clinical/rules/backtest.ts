@@ -13,6 +13,9 @@ import { loadDrugMonitoring, parseRulesetYaml } from '@/clinical/config-loader';
 import { snapshotBatches } from '@/clinical/data/snapshot';
 import { labelActiveAt, scoringDates } from '@/clinical/eval/labels';
 
+/** R1, R2 … R10, R11: rule ids in numeric order (not text order). */
+export const byRuleId = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
+
 export type Backtest = {
   at: string;
   against: string;
@@ -30,7 +33,7 @@ export async function backtestRuleSet(ruleSetId: string): Promise<Backtest> {
   const active = await activeRuleset();
   const dm = loadDrugMonitoring();
   const ref = new Date();
-  const ruleIds = [...new Set([...draft.rules, ...active.config.rules].map((r) => r.id))].sort();
+  const ruleIds = [...new Set([...draft.rules, ...active.config.rules].map((r) => r.id))].sort(byRuleId);
   const acc = new Map(ruleIds.map((id) => [id, { before: 0, after: 0, added: 0, removed: 0, tpB: 0, fpB: 0, tpA: 0, fpA: 0, pos: 0 }]));
   let patients = 0;
   for await (const batch of snapshotBatches({ groundTruth: true })) {

@@ -177,7 +177,7 @@ const cohortStats: Tool = {
       `Cohort: ${total} synthetic patients. [Cohort insights](/cohort)`,
       `Latest DAS28-CRP: remission ${c.remission ?? 0}, low ${c.low ?? 0}, moderate ${c.moderate ?? 0}, high ${c.high ?? 0}. At target (remission or low): ${Math.round((((c.remission ?? 0) + (c.low ?? 0)) / Math.max(1, total)) * 100)}%.`,
       `On advanced therapy (bDMARD/tsDMARD): ${adv}. On a JAK inhibitor: ${jak.length}, of whom ${jakRisk.length} have an EMA risk factor: ${jakRisk.slice(0, 15).map((p) => `[${p.id}](/patients/${p.id})`).join(', ')}${jakRisk.length > 15 ? ' …' : ''}.`,
-      `Open flags by rule: ${flags.sort((a, b) => a.ruleId.localeCompare(b.ruleId)).map((f) => `${f.ruleId} ${f._count}`).join(', ')}.`,
+      `Open flags by rule: ${flags.sort((a, b) => a.ruleId.localeCompare(b.ruleId, 'en', { numeric: true })).map((f) => `${f.ruleId} ${f._count}`).join(', ')}.`,
     ].join('\n');
   },
 };

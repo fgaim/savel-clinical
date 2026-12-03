@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { byRuleId } from '@/clinical/rules/backtest';
 import { GitBranch, FlaskConical, Send, CheckCircle2, Undo2, Save, ShieldCheck, Loader2 } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { requireAuth, hasRole } from '@/lib/require-auth';
@@ -71,7 +72,7 @@ export default async function RuleVersion({ params, searchParams }: { params: Pr
                 <div className="mb-3 flex gap-2 text-sm"><Badge cls="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">+{bt.added} flags</Badge><Badge cls="bg-red-500/10 text-red-700 dark:text-red-300">−{bt.removed} flags</Badge><span className="text-xs text-muted-foreground">vs {bt.against} · {bt.patients} patients · <Ago date={bt.at} /></span></div>
                 <table className="w-full text-xs">
                   <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-1 font-medium">Rule</th><th className="py-1 text-right font-medium">Flags</th><th className="py-1 text-right font-medium">Precision</th><th className="py-1 text-right font-medium">Recall</th></tr></thead>
-                  <tbody>{bt.byRule.map((r) => <tr key={r.ruleId} className="border-b border-border/60 last:border-0"><td className="py-1" title={RULE_SHORT[r.ruleId]}>{r.ruleId}</td><td className="py-1 text-right tabular-nums">{r.before} → <span className="font-medium">{r.after}</span></td><td className="py-1 text-right tabular-nums">{pct(r.precisionAfter)} <span className="text-muted-foreground">{delta(r.precisionBefore, r.precisionAfter)}</span></td><td className="py-1 text-right tabular-nums">{pct(r.recallAfter)} <span className="text-muted-foreground">{delta(r.recallBefore, r.recallAfter)}</span></td></tr>)}</tbody>
+                  <tbody>{[...bt.byRule].sort((a, b) => byRuleId(a.ruleId, b.ruleId)).map((r) => <tr key={r.ruleId} className="border-b border-border/60 last:border-0"><td className="py-1" title={RULE_SHORT[r.ruleId]}>{r.ruleId}</td><td className="py-1 text-right tabular-nums">{r.before} → <span className="font-medium">{r.after}</span></td><td className="py-1 text-right tabular-nums">{pct(r.precisionAfter)} <span className="text-muted-foreground">{delta(r.precisionBefore, r.precisionAfter)}</span></td><td className="py-1 text-right tabular-nums">{pct(r.recallAfter)} <span className="text-muted-foreground">{delta(r.recallBefore, r.recallAfter)}</span></td></tr>)}</tbody>
                 </table>
               </>
             )}
