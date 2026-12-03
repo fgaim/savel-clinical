@@ -20,6 +20,8 @@ import { PatientStatusBadge } from '@/components/clinical/patient-status';
 import { PATIENT_FORM_ERRORS } from '@/components/clinical/patient-form';
 import { ageOn, cdaiCategory, dasCategory, drugLabel, daysAgo, LAB_LABEL, RULE_SHORT, trend } from '@/clinical/format';
 import { codeLabel } from '@/clinical/sources';
+import { safetyValue } from '@/clinical/safety';
+import { SafetyPanel } from '@/components/clinical/safety-panel';
 import { RISK_DISCLAIMER } from '@/clinical/risk/model';
 import { BASELINE_MODEL } from '@/clinical/extraction/run';
 import { questionnaireLabel } from '@/clinical/portal/labels';
@@ -34,6 +36,7 @@ const ENC_LABEL: Record<string, string> = { outpatient_rheumatology: 'Rheumatolo
 const SAVED: Record<string, string> = {
   registered: 'Patient registered. Record a first assessment, or invite them to the patient portal from Edit.', details: 'Details saved.', unchanged: 'Nothing changed.',
   retracted: 'Assessment retracted. It stays in the record, struck through, and the rules no longer read it.',
+  safety: 'Screening and prevention record saved.', safetyRetracted: 'Entry retracted. It is kept, marked entered in error, and the rules no longer read it.',
   closed: 'Record closed. Its flags are closed, future visits cancelled and portal access off.', reopened: 'Record reopened. Monitoring resumes.', enteredInError: 'Record marked entered in error.',
 };
 
@@ -98,7 +101,7 @@ export default async function PatientPage({ params, searchParams }: { params: Pr
   return (
     <>
       {sp.assessed !== undefined ? <Toast>{`Assessment saved${sp.assessed ? `: DAS28-CRP ${sp.assessed}` : ''}.${sp.rules ? ` Rules re-run: ${sp.rules.split('-')[0]} opened, ${sp.rules.split('-')[1]} resolved.` : ''}`}</Toast>
-        : sp.saved && SAVED[sp.saved] ? <Toast>{SAVED[sp.saved]}</Toast>
+        : sp.saved && SAVED[sp.saved] ? <Toast>{`${SAVED[sp.saved]}${sp.rules ? ` Rules re-run: ${sp.rules.split('-')[0]} opened, ${sp.rules.split('-')[1]} resolved.` : ''}`}</Toast>
         : sp.rules && <Toast>{`Rules re-evaluated: ${sp.rules.split('-')[0]} opened, ${sp.rules.split('-')[1]} resolved.`}</Toast>}
       {sp.error && <Toast variant="error">{PATIENT_FORM_ERRORS[sp.error] ?? 'That did not work.'}</Toast>}
       {sp.extracting && <Toast variant="info">Extracting facts from the notes. Refresh in a minute.</Toast>}
@@ -223,7 +226,7 @@ export default async function PatientPage({ params, searchParams }: { params: Pr
                     {e.summary && e.enteredById && <p className={`mt-1.5 text-sm ${retracted ? 'line-through' : ''}`}>{e.summary}</p>}
                     {eo.length > 0 && (
                       <div className={`mt-2 flex flex-wrap gap-1.5 ${retracted ? 'line-through decoration-red-500/60' : ''}`}>
-                        {eo.map((o) => <span key={o.id} id={`e-${o.id}`} className="chip scroll-mt-24 target:bg-primary/15 target:text-primary">{codeLabel(o.code)} <span className="font-semibold text-foreground tabular-nums">{o.valueNum}</span>{o.unit && o.unit !== 'score' ? ` ${o.unit}` : ''}</span>)}
+                        {eo.map((o) => <span key={o.id} id={`e-${o.id}`} className="chip scroll-mt-24 target:bg-primary/15 target:text-primary">{codeLabel(o.code)} <span className="font-semibold text-foreground tabular-nums">{o.valueNum ?? safetyValue(o.code, o.valueText)}</span>{o.unit && o.unit !== 'score' ? ` ${o.unit}` : ''}</span>)}
                       </div>
                     )}
                     {canRetract && (
@@ -297,6 +300,14 @@ export default async function PatientPage({ params, searchParams }: { params: Pr
             </table>
             {!lastLabs.length && <p className="text-sm text-muted-foreground">No labs recorded.</p>}
           </section>
+
+          <SafetyPanel
+            patientId={p.id}
+            observations={live.filter((o) => ['screening', 'immunization', 'reproductive', 'drug_level'].includes(o.category))}
+            showRepro={p.sex === 'female' && ageOn(p.birthDate) <= 50}
+            showLevels={p.medications.some((m) => m.drugName === 'leflunomide')}
+            canRecord={monitored}
+          />
 
           {p.questionnaires.length > 0 && (
             <section className="panel p-4">

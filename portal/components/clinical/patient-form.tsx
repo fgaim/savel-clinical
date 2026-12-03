@@ -62,6 +62,8 @@ export const PATIENT_FORM_ERRORS: Record<string, string> = {
   confirm: 'Type the record number exactly to confirm.', email: 'Enter a valid email address.', hasAccount: 'This patient already has a portal account.',
   emailTaken: 'That email address already belongs to an account.', occurredAt: 'Check the date and time: an assessment cannot be in the future.',
   tjc28: 'DAS28-CRP needs all four: tender joints, swollen joints, CRP and patient global. Enter at least one measurement.',
-  notRetractable: 'Only an assessment entered in the Portal can be retracted here. Correct source-system data at the source.',
+  notRetractable: 'Only an entry made in the Portal can be retracted here. Correct source-system data at the source.',
   notYours: 'You can retract your own entries. A rheumatologist can retract any.', reason: 'Give a reason for the retraction.', form: 'Check the form.',
+  safetyDate: 'Give the date for each section you filled in: not in the future, not before birth.', safetyEmpty: 'Fill in at least one result, vaccination, status or level.',
+  safetyLevel: 'Enter the teriflunomide level in mg/L, e.g. 0.01.',
 };

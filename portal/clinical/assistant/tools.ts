@@ -21,10 +21,10 @@ async function patientOr404(id: string) {
 const searchPatients: Tool = {
   name: 'search_patients',
   label: 'Searched patients',
-  description: 'Find patients by name or id, or by what is going on: an open flag rule (R2–R8), a current drug, a region, or the signed-in clinician\'s own patients. Returns up to 25 with their latest DAS28-CRP and open flags.',
+  description: 'Find patients by name or id, or by what is going on: an open flag rule (R2–R8 disease activity and monitoring; R9 screening, R10 pregnancy and teratogens, R11 vaccinations, R12 JAK inhibitor risk), a current drug, a region, or the signed-in clinician\'s own patients. Returns up to 25 with their latest DAS28-CRP and open flags.',
   input: z.object({
     query: z.string().max(80).optional().describe('Name or SYN-RA id'),
-    rule: z.enum(['R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8']).optional(),
+    rule: z.enum(['R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12']).optional(),
     drug: z.string().max(40).optional().describe('Generic drug name, current'),
     region: z.string().max(40).optional(),
     mine: z.boolean().default(false).describe("Only the signed-in clinician's patients"),
@@ -147,7 +147,7 @@ const worklist: Tool = {
   name: 'worklist',
   label: 'Read the worklist',
   description: 'Open flags across the cohort (or the signed-in clinician\'s patients), most severe and most recent first, optionally for one rule.',
-  input: z.object({ rule: z.enum(['R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8']).optional(), severity: z.enum(['RED', 'AMBER']).optional(), mine: z.boolean().default(false), limit: z.number().int().min(1).max(40).default(15) }),
+  input: z.object({ rule: z.enum(['R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12']).optional(), severity: z.enum(['RED', 'AMBER']).optional(), mine: z.boolean().default(false), limit: z.number().int().min(1).max(40).default(15) }),
   run: async (a, ctx) => {
     const where = { status: 'OPEN' as const, severity: a.severity ? (String(a.severity) as 'RED' | 'AMBER') : { not: 'INFO' as const }, ...(a.rule ? { ruleId: String(a.rule) } : {}), ...(a.mine ? { patient: { primaryClinicianId: ctx.caller.id } } : {}) };
     const [rows, total] = await Promise.all([

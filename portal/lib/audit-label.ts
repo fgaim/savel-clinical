@@ -4,6 +4,7 @@ const LABELS: Record<string, string> = {
   'patient.register': 'Registered a patient', 'patient.update': 'Edited patient details', 'patient.assessment': 'Recorded an assessment',
   'patient.assessment_retract': 'Retracted an assessment entered in error', 'patient.close': 'Closed a patient record', 'patient.reopen': 'Reopened a patient record',
   'patient.entered_in_error': 'Marked a patient record entered in error', 'patient.purge': 'Deleted a record entered in error',
+  'patient.safety_record': 'Recorded screening or prevention data', 'patient.safety_retract': 'Retracted a screening or prevention entry',
   'pro.submit': 'Submitted a questionnaire or diary entry', 'pro.review': 'Reviewed patient-reported data', 'extraction.request': 'Asked for note extraction',
   // Flags and rules
   'flag.acknowledge': 'Acknowledged a flag', 'flag.snooze': 'Snoozed a flag', 'flag.dismiss': 'Dismissed a flag', 'flag.reopen': 'Reopened a flag',

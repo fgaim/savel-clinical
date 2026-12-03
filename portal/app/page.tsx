@@ -194,7 +194,7 @@ export default async function Home() {
             <a href="mailto:hello@savel.ai?subject=Savel%20Clinical" className="inline-flex items-center rounded-full border border-border px-6 py-3 text-sm font-semibold hover:bg-card">Talk to us</a>
           </div>
           <ul className="mx-auto mt-10 grid max-w-2xl gap-2 text-left text-sm text-muted-foreground sm:grid-cols-2">
-            {['1,000 synthetic RA patients, 2–10 years each', 'Rules R1–R8 with backtests and lead-time metrics', 'Notes in English and Swedish', 'Commercial or local open-weight models via one gateway'].map((x) => <li key={x} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{x}</li>)}
+            {['1,000 synthetic RA patients, 2–10 years each', 'Rules R1–R12 with backtests and lead-time metrics', 'Notes in English and Swedish', 'Commercial or local open-weight models via one gateway'].map((x) => <li key={x} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{x}</li>)}
           </ul>
         </section>
       </main>

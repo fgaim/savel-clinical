@@ -23,6 +23,8 @@ import {
   assessmentObservations, nextPatientId, parseAssessmentForm, parsePatientForm, type PatientDetailsInput,
 } from '@/clinical/patients';
 
+import { REPRO, REPRO_STATUS, SCREENING, SCREEN_RESULTS, TERIFLUNOMIDE, VACCINES } from '@/clinical/safety';
+
 const errorCode = (e: z.ZodError) => String(e.issues[0]?.path[0] ?? 'form');
 
 /** A primary clinician must be an active rheumatologist or clinical lead. */
@@ -130,6 +132,71 @@ export async function retractAssessment(formData: FormData) {
   await audit(user.id, 'patient.assessment_retract', `patient:${e.patientId}`, { encounterId: e.id, reason });
   const r = await rerun(e.patientId, user.id);
   redirect(`/patients/${e.patientId}?saved=retracted&rules=${r.opened + r.reopened}-${r.resolved}#e-${e.id}`);
+}
+
+// ------------------------------------------------------------------ screening and prevention (R9–R12)
+
+const SAFETY_CATEGORIES = ['screening', 'immunization', 'reproductive', 'drug_level'];
+
+/**
+ * Record screening results, vaccinations, reproductive status or a teriflunomide level. Each is its
+ * own dated entry (not a visit); the rules re-run at once, so a documentation gap closes on save.
+ */
+export async function recordSafety(formData: FormData) {
+  const user = await requireAuth('NURSE');
+  const id = String(formData.get('patientId'));
+  const p = await prisma.patient.findUniqueOrThrow({ where: { id }, select: { id: true, status: true, birthDate: true } });
+  if (p.status !== 'ACTIVE') redirect(`/patients/${id}?error=closed`);
+  const back = (code: string) => redirect(`/patients/${id}/safety?error=${code}`);
+  const latest = new Date(); latest.setUTCHours(23, 59, 59, 999);
+  /** A date-only field, stored at midday UTC so it reads as the same day in every time zone. */
+  const day = (k: string) => {
+    const v = String(formData.get(k) ?? '');
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T12:00:00Z`) : null;
+    return d && !Number.isNaN(d.getTime()) && d <= latest && d >= p.birthDate ? d : null;
+  };
+  type Row = { category: string; code: string; valueText: string | null; valueNum: number | null; unit: string | null; observedAt: Date };
+  const rows: Row[] = [];
+  const screens = Object.keys(SCREENING).filter((c) => String(formData.get(`screen_${c}`) ?? '') in SCREEN_RESULTS);
+  if (screens.length) {
+    const d = day('screenedOn'); if (!d) back('safetyDate');
+    for (const c of screens) rows.push({ category: 'screening', code: c, valueText: String(formData.get(`screen_${c}`)), valueNum: null, unit: null, observedAt: d! });
+  }
+  const vaccines = Object.keys(VACCINES).filter((c) => formData.get(`vacc_${c}`) === 'on');
+  if (vaccines.length) {
+    const d = day('vaccinatedOn'); if (!d) back('safetyDate');
+    for (const c of vaccines) rows.push({ category: 'immunization', code: c, valueText: 'given', valueNum: null, unit: null, observedAt: d! });
+  }
+  const repro = String(formData.get('reproStatus') ?? '');
+  if (repro in REPRO) {
+    const d = day('reproOn'); if (!d) back('safetyDate');
+    rows.push({ category: 'reproductive', code: REPRO_STATUS, valueText: repro, valueNum: null, unit: null, observedAt: d! });
+  }
+  const levelRaw = String(formData.get('teriflunomide') ?? '').trim().replace(',', '.');
+  if (levelRaw) {
+    const level = Number(levelRaw);
+    if (!Number.isFinite(level) || level < 0 || level > 200) back('safetyLevel');
+    const d = day('levelOn'); if (!d) back('safetyDate');
+    rows.push({ category: 'drug_level', code: TERIFLUNOMIDE, valueText: null, valueNum: level, unit: 'mg/L', observedAt: d! });
+  }
+  if (!rows.length) back('safetyEmpty');
+  await prisma.observation.createMany({ data: rows.map((r) => ({ ...r, patientId: id, source: PORTAL_SOURCE, provenance: 'structured_record' })) });
+  await audit(user.id, 'patient.safety_record', `patient:${id}`, { entries: rows.map((r) => ({ code: r.code, value: r.valueText ?? r.valueNum, on: r.observedAt.toISOString().slice(0, 10) })) });
+  const r = await rerun(id, user.id);
+  redirect(`/patients/${id}?saved=safety&rules=${r.opened + r.reopened}-${r.resolved}#safety`);
+}
+
+/** Retract a screening or prevention entry made in the Portal: kept, marked entered in error, no longer read by the rules. */
+export async function retractSafetyEntry(formData: FormData) {
+  const user = await requireAuth('NURSE');
+  const o = await prisma.observation.findUniqueOrThrow({ where: { id: String(formData.get('observationId')) }, select: { id: true, patientId: true, code: true, category: true, source: true, status: true, valueText: true, valueNum: true } });
+  const reason = String(formData.get('reason') ?? '').trim().slice(0, 300);
+  if (o.source !== PORTAL_SOURCE || o.status !== FINAL || !SAFETY_CATEGORIES.includes(o.category)) redirect(`/patients/${o.patientId}?error=notRetractable#safety`);
+  if (reason.length < 3) redirect(`/patients/${o.patientId}?error=reason#safety`);
+  await prisma.observation.update({ where: { id: o.id }, data: { status: ENTERED_IN_ERROR } });
+  await audit(user.id, 'patient.safety_retract', `patient:${o.patientId}`, { observationId: o.id, code: o.code, value: o.valueText ?? o.valueNum, reason });
+  const r = await rerun(o.patientId, user.id);
+  redirect(`/patients/${o.patientId}?saved=safetyRetracted&rules=${r.opened + r.reopened}-${r.resolved}#safety`);
 }
 
 // ------------------------------------------------------------------ record status

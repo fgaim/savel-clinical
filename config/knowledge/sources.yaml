@@ -116,6 +116,24 @@ documents:
     license: "EMA content: reproduction authorised provided the source is acknowledged (EMA legal notice)"
     tier: 1
 
+  - id: eular-vaccination-2019
+    title: "2019 update of EULAR recommendations for vaccination in adult patients with autoimmune inflammatory rheumatic diseases (abstract)"
+    kind: GUIDELINE
+    citeKey: EULAR-VACC-2019
+    pubmed_id: "31413005"
+    citation: "Furer V, Rondaan C, Heijstek MW, et al. Ann Rheum Dis. 2020;79(1):39-52. doi:10.1136/annrheumdis-2019-215882"
+    license: "Abstract via PubMed/NCBI; copyright of the publisher, quoted for research with attribution"
+    tier: 1
+
+  - id: eular-pregnancy-2016
+    title: "The EULAR points to consider for use of antirheumatic drugs before pregnancy, and during pregnancy and lactation (abstract)"
+    kind: GUIDELINE
+    citeKey: EULAR-PREG-2016
+    pubmed_id: "26888948"
+    citation: "Götestam Skorpen C, Hoeltzenbein M, Tincani A, et al. Ann Rheum Dis. 2016;75(5):795-810. doi:10.1136/annrheumdis-2015-208840"
+    license: "Abstract via PubMed/NCBI; copyright of the publisher, quoted for research with attribution"
+    tier: 1
+
 # Curated PubMed topics (spec §4.3): each article becomes its own document, cited by PMID.
 pubmed_topics:
   - topic: tapering

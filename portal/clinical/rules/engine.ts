@@ -13,6 +13,7 @@ import type {
   TimelineMedication,
   TimelineObservation,
 } from '@/clinical/types';
+import { REPRO, REPRO_STATUS, SCREENING, VACCINES } from '@/clinical/safety';
 
 const MS_PER_DAY = 86_400_000;
 
@@ -73,6 +74,8 @@ function makeFlag(
   triggeringEventIds: string[],
   computedValues: Record<string, string | number | boolean | null>,
   onsetAt?: Date | null,
+  /** A more specific source than the rule's (e.g. the drug's own product information). */
+  citationKey?: string,
 ): EvaluatedFlag {
   return {
     onsetAt: onsetAt ? onsetAt.toISOString() : null,
@@ -83,7 +86,7 @@ function makeFlag(
     severity: rule.severity,
     title,
     promptForReview,
-    citationKey: rule.citation_key,
+    citationKey: citationKey ?? rule.citation_key,
     citationText: rule.citation_text,
     triggeringEventIds,
     computedValues,
@@ -467,6 +470,160 @@ export function evaluatePatientRules(
             [latestActivity.id],
             { daysSinceLastScore: gap, maxGapDays: maxGap, lastObservedAt: latestActivity.observedAt },
             new Date(new Date(latestActivity.observedAt).getTime() + maxGap * MS_PER_DAY),
+          ),
+        );
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- safety rules (R9–R12)
+  const at = (o: { observedAt: string }) => new Date(o.observedAt).getTime();
+  const ofCode = (code: string) => patient.observations.filter((o) => o.code === code).sort((a, b) => at(a) - at(b));
+  /** When the patient began the drug (its first regimen), not the latest dose change. */
+  const courseStart = (drug: string) => new Date(Math.min(...patient.medications.filter((m) => m.drugName === drug).map((m) => new Date(m.startDate).getTime())));
+  const emaKey = (drug: string) => `EMA-${drug.toUpperCase()}`;
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const birth = new Date(patient.birthDate);
+  const ageAt = (d: Date) => (d.getTime() - birth.getTime()) / (365.25 * MS_PER_DAY);
+  const turned = (years: number) => new Date(Date.UTC(birth.getUTCFullYear() + years, birth.getUTCMonth(), birth.getUTCDate()));
+  /** Current advanced therapies, one per drug, most recently begun first. */
+  const advancedCourses = (classes: string[]) =>
+    [...new Map(currentMeds.filter((m) => classes.includes(m.drugClass)).map((m) => [m.drugName, m])).values()]
+      .map((m) => ({ med: m, start: courseStart(m.drugName) }))
+      .sort((a, b) => b.start.getTime() - a.start.getTime());
+
+  // R9: Pre-treatment screening not documented for a recently started bDMARD/tsDMARD.
+  const r9 = byId.get('R9');
+  if (r9) {
+    const before = r9.windows?.screening_before_start_days ?? 180;
+    const grace = r9.windows?.grace_after_start_days ?? 14;
+    const recent = r9.windows?.recent_start_days ?? 365;
+    const required = (r9.thresholds?.required_screens ?? {}) as Record<string, string[]>;
+    for (const { med, start } of advancedCourses(r9.target_drug_classes ?? ['bDMARD', 'tsDMARD'])) {
+      const since = daysBetween(start, referenceDate);
+      if (since < grace || since > recent) continue;
+      const need = required[med.drugName] ?? required.default ?? Object.keys(SCREENING);
+      const from = start.getTime() - before * MS_PER_DAY;
+      const found = need.map((code) => ofCode(code).filter((o) => at(o) >= from).at(-1) ?? null);
+      const missing = need.filter((_, i) => !found[i]);
+      if (!missing.length) continue;
+      const names = missing.map((c) => SCREENING[c] ?? c);
+      flags.push(
+        makeFlag(
+          r9,
+          `Pre-treatment screening not documented (${med.drugName})`,
+          interpolate(r9.prompt_template, { drug: med.drugName, start: iso(start), missing: names.join(', ') }),
+          [med.id, ...found.filter((o): o is TimelineObservation => !!o).map((o) => o.id)],
+          { drug: med.drugName, startedOn: iso(start), daysSinceStart: since, missing: missing.join(', '), documented: need.filter((_, i) => found[i]).join(', ') || 'none' },
+          new Date(start.getTime() + grace * MS_PER_DAY),
+          emaKey(med.drugName),
+        ),
+      );
+      break; // one screening flag per patient
+    }
+  }
+
+  // R10: A drug contraindicated in pregnancy (or within its washout) with documented pregnancy plans or pregnancy.
+  const r10 = byId.get('R10');
+  if (r10) {
+    const statuses = (r10.thresholds?.statuses ?? ['planning_pregnancy', 'pregnant']) as string[];
+    const washout = (r10.thresholds?.washout_days ?? {}) as Record<string, number>;
+    const elimination = (r10.thresholds?.elimination ?? {}) as Record<string, { code: string; below: number; count: number }>;
+    const status = ofCode(REPRO_STATUS).at(-1);
+    if (status && statuses.includes(status.valueText ?? '')) {
+      type Exposure = { drug: string; med: TimelineMedication; active: boolean; stoppedDays: number | null };
+      const exposures: Exposure[] = [];
+      for (const drug of Object.keys(washout)) {
+        const regimens = patient.medications.filter((m) => m.drugName === drug);
+        if (!regimens.length) continue;
+        const current = currentMeds.find((m) => m.drugName === drug);
+        if (current) { exposures.push({ drug, med: current, active: true, stoppedDays: null }); continue; }
+        const last = regimens.reduce((a, b) => (new Date(b.endDate ?? b.startDate) > new Date(a.endDate ?? a.startDate) ? b : a));
+        if (!last.endDate) continue;
+        const ended = new Date(last.endDate);
+        const stoppedDays = daysBetween(ended, referenceDate);
+        if (stoppedDays > washout[drug]!) continue;
+        // Leflunomide: exposure ends once enough low metabolite levels are documented after stopping.
+        const el = elimination[drug];
+        if (el && ofCode(el.code).filter((o) => at(o) >= ended.getTime() && o.valueNum !== null && o.valueNum < el.below).length >= el.count) continue;
+        exposures.push({ drug, med: last, active: false, stoppedDays });
+      }
+      const e = exposures.find((x) => x.active) ?? exposures.sort((a, b) => a.stoppedDays! - b.stoppedDays!)[0];
+      if (e) {
+        const statusText = (REPRO[status.valueText!] ?? status.valueText!).toLowerCase();
+        const days = washout[e.drug]!;
+        const washoutText = elimination[e.drug] ? `until two levels below ${elimination[e.drug]!.below} mg/L, otherwise ${Math.round(days / 365)} years` : days >= 60 ? `${Math.round(days / 30)} months` : days >= 14 ? `${Math.round(days / 7)} weeks` : `${days} days`;
+        const exposure = e.active ? 'currently taking' : `stopped ${e.stoppedDays} days ago`;
+        flags.push(
+          makeFlag(
+            r10,
+            `Contraindicated in pregnancy: ${e.drug} (${statusText})`,
+            interpolate(r10.prompt_template, { drug: e.drug, status: statusText, exposure, washout: washoutText }),
+            [e.med.id, status.id],
+            { drug: e.drug, status: status.valueText!, statusRecordedOn: iso(new Date(status.observedAt)), exposure: e.active ? 'current' : 'within washout', daysSinceStopped: e.stoppedDays, washoutDays: days },
+            new Date(Math.max(at(status), e.active ? new Date(e.med.startDate).getTime() : at(status))),
+            emaKey(e.drug),
+          ),
+        );
+      }
+    }
+  }
+
+  // R11: Vaccinations not documented on advanced therapy.
+  const r11 = byId.get('R11');
+  if (r11) {
+    const course = advancedCourses(r11.target_drug_classes ?? ['bDMARD', 'tsDMARD'])[0];
+    const minDays = r11.windows?.min_days_on_therapy ?? 30;
+    if (course && daysBetween(course.start, referenceDate) >= minDays) {
+      const zClasses = (r11.thresholds?.zoster_drug_classes ?? ['tsDMARD']) as string[];
+      const zAge = Number(r11.thresholds?.zoster_min_age ?? 65);
+      const pneumo = ofCode('VACC-PNEUMO').at(-1);
+      const zoster = ofCode('VACC-ZOSTER').at(-1);
+      const zByDrug = zClasses.includes(course.med.drugClass);
+      const zNeeded = zByDrug || ageAt(referenceDate) >= zAge;
+      const missing = [...(!pneumo ? ['VACC-PNEUMO'] : []), ...(zNeeded && !zoster ? ['VACC-ZOSTER'] : [])];
+      if (missing.length) {
+        const due = course.start.getTime() + minDays * MS_PER_DAY;
+        // Zoster needed only by age: from the birthday, unless pneumococcal is missing too.
+        const onset = !pneumo || zByDrug ? due : Math.max(due, turned(zAge).getTime());
+        flags.push(
+          makeFlag(
+            r11,
+            'Vaccinations not documented',
+            interpolate(r11.prompt_template, { drug: course.med.drugName, missing: missing.map((c) => VACCINES[c]!.toLowerCase()).join(' or ') }),
+            [course.med.id, ...[pneumo, zoster].filter((o): o is TimelineObservation => !!o).map((o) => o.id)],
+            { drug: course.med.drugName, missing: missing.join(', '), zosterIndicated: zNeeded ? (zByDrug ? 'JAK inhibitor' : `age ${zAge}+`) : 'no', age: Math.floor(ageAt(referenceDate)) },
+            new Date(onset),
+          ),
+        );
+      }
+    }
+  }
+
+  // R12: A JAK inhibitor in a patient with an EMA 2023 risk factor.
+  const r12 = byId.get('R12');
+  if (r12) {
+    const course = advancedCourses(r12.target_drug_classes ?? ['tsDMARD'])[0];
+    if (course) {
+      const minAge = Number(r12.thresholds?.min_age ?? 65);
+      const riskComorb = (r12.thresholds?.comorbidities ?? []) as string[];
+      const age = ageAt(referenceDate);
+      const factors = [
+        ...(age >= minAge ? [`age ${Math.floor(age)}`] : []),
+        ...(r12.thresholds?.smoker !== false && patient.smoker ? ['smoker'] : []),
+        ...patient.comorbidities.filter((c) => riskComorb.includes(c)).map((c) => c.replace(/_/g, ' ')),
+      ];
+      if (factors.length) {
+        const onlyAge = factors.length === 1 && age >= minAge;
+        flags.push(
+          makeFlag(
+            r12,
+            `JAK inhibitor with risk factors (${course.med.drugName})`,
+            interpolate(r12.prompt_template, { drug: course.med.drugName, factors: factors.join(', ') }),
+            [course.med.id],
+            { drug: course.med.drugName, factors: factors.join(', '), age: Math.floor(age), startedOn: iso(course.start) },
+            new Date(onlyAge ? Math.max(course.start.getTime(), turned(minAge).getTime()) : course.start.getTime()),
+            'EMA-JAKI',
           ),
         );
       }

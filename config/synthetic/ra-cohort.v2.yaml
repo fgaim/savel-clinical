@@ -116,6 +116,29 @@ clinic:
   adverse_event_rate_per_year: 0.05
   appointments_horizon_days: 21
 
+# Safety and prevention care process (rules R9–R12). Ground truth is what was done; the structured
+# record can miss it (done elsewhere, not written down), so the rules are scored on realistic gaps.
+safety:
+  screening_documented_share: 0.82       # TB + hepatitis screening recorded before an advanced therapy starts
+  screening_external_share: 0.08         # done elsewhere, not in the structured record
+  screening_catch_up_per_visit: 0.5      # missing screening recorded at a later doctor's visit
+  pneumo_at_diagnosis_share: 0.25
+  pneumo_at_advanced_start_share: 0.6
+  zoster_at_start_share: 0.45            # recombinant zoster vaccine, when indicated (JAK inhibitor or age ≥ zoster_min_age)
+  vaccine_external_share: 0.08           # given in primary care, not recorded here
+  vaccine_catch_up_per_visit: 0.25
+  zoster_min_age: 65
+  pregnancy_plan_per_visit: 0.03         # women within pregnancy_plan_age, at a doctor's visit (once per patient)
+  pregnancy_plan_age: [20, 42]
+  teratogen_review_at_plan_share: 0.65   # drug contraindicated in pregnancy switched at the visit the plan is raised
+  teratogen_review_next_visit_share: 0.6 # …otherwise at a later doctor's visit
+  leflunomide_elimination_share: 0.85    # accelerated elimination with two teriflunomide levels < 0.02 mg/L
+  planning_months: [4, 14]
+  pregnancy_share: 0.55                  # planning ends in pregnancy (else plans end)
+  pregnancy_months: 9
+  teratogen_washout_days: { methotrexate: 180, leflunomide: 730, tofacitinib: 28, baricitinib: 7, upadacitinib: 28 }  # EMA product information
+  jak_risk_override_share: 0.15          # JAK inhibitor chosen despite an EMA 2023 risk factor (no suitable alternative)
+
 notes:
   swedish_share: 0.15
   conflict_rate: 0.10          # note states a value that contradicts the structured record

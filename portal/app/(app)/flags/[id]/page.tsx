@@ -16,6 +16,7 @@ import { reviewFlag, requestExplanation } from '@/clinical/actions';
 import { activeRuleset } from '@/clinical/rules/active';
 import { guidelinePassage } from '@/clinical/explain';
 import { ageOn, drugLabel, RULE_SHORT } from '@/clinical/format';
+import { safetyValue } from '@/clinical/safety';
 import { codeLabel } from '@/clinical/sources';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -72,7 +73,8 @@ export default async function FlagPage({ params, searchParams }: { params: Promi
     today: new Date().toISOString(),
   };
   const clinician = hasRole(user.role, 'CLINICIAN');
-  const monitoring = ['R6', 'R8'].includes(f.ruleId);
+  // Monitoring, documentation and vaccination work: a specialist nurse is suggested first.
+  const monitoring = ['R6', 'R8', 'R9', 'R11'].includes(f.ruleId);
   return (
     <>
       {sp.saved && <Toast>{SAVED[sp.saved] ?? 'Saved.'}</Toast>}
@@ -153,7 +155,7 @@ export default async function FlagPage({ params, searchParams }: { params: Promi
                 <h3 className="label mb-2">Triggering data points</h3>
                 <ul className="space-y-1.5 text-sm">
                   {trigMeds.map((m) => <li key={m.id}><Link className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-1.5 hover:border-primary/40" href={`/patients/${p.id}#e-${m.id}`}><span><span className="font-medium">{drugLabel(m.drugName)}</span> {m.dose} {m.doseUnit} {m.frequency}</span><span className="text-xs text-muted-foreground">from {m.startDate.toISOString().slice(0, 10)}</span></Link></li>)}
-                  {trigObs.map((o) => <li key={o.id}><Link className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-1.5 hover:border-primary/40" href={`/patients/${p.id}#e-${o.id}`}><span>{codeLabel(o.code)} <span className="font-semibold tabular-nums">{o.valueNum}</span></span><span className="text-xs text-muted-foreground">{o.observedAt.toISOString().slice(0, 10)}</span></Link></li>)}
+                  {trigObs.map((o) => <li key={o.id}><Link className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-1.5 hover:border-primary/40" href={`/patients/${p.id}#e-${o.id}`}><span>{codeLabel(o.code)} <span className="font-semibold tabular-nums">{o.valueNum ?? safetyValue(o.code, o.valueText)}</span></span><span className="text-xs text-muted-foreground">{o.observedAt.toISOString().slice(0, 10)}</span></Link></li>)}
                   {!trigObs.length && !trigMeds.length && <li className="text-muted-foreground">The absence of data triggered this flag (no recent measurement).</li>}
                 </ul>
               </div>

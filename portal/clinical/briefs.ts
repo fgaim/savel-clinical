@@ -79,7 +79,7 @@ export async function computeBriefStats(end: Date): Promise<BriefStats> {
   };
 }
 
-const RULE_PLAIN: Record<string, string> = { R2: 'no improvement 3 months after a change', R3: 'target not reached at 6 months', R4: 'tapering-review candidates', R5: 'prolonged glucocorticoids', R6: 'overdue safety labs', R7: 'possible flare after taper', R8: 'missing follow-up' };
+const RULE_PLAIN: Record<string, string> = { R2: 'no improvement 3 months after a change', R3: 'target not reached at 6 months', R4: 'tapering-review candidates', R5: 'prolonged glucocorticoids', R6: 'overdue safety labs', R7: 'possible flare after taper', R8: 'missing follow-up', R9: 'pre-treatment screening not documented', R10: 'drugs contraindicated in pregnancy with pregnancy plans', R11: 'vaccinations not documented', R12: 'JAK inhibitors with EMA risk factors' };
 
 export function deterministicBriefMarkdown(s: BriefStats): string {
   const red = s.opened.filter((o) => o.severity === 'RED');

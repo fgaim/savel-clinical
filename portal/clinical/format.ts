@@ -25,6 +25,7 @@ export const regimen = (m: { drugName: string; dose: number; doseUnit: string; f
 
 export const RULE_SHORT: Record<string, string> = {
   R1: 'Disease activity', R2: 'No 3-month improvement', R3: 'Target not reached', R4: 'Tapering review', R5: 'Glucocorticoid exposure', R6: 'Safety labs overdue', R7: 'Flare after taper', R8: 'Missing follow-up',
+  R9: 'Screening not documented', R10: 'Pregnancy and teratogen', R11: 'Vaccinations', R12: 'JAK inhibitor risk',
 };
 
 export const LAB_LABEL: Record<string, string> = { HB: 'Haemoglobin', CBC: 'White cells', PLT: 'Platelets', ALT: 'ALT', CREATININE: 'Creatinine' };

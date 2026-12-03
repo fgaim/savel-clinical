@@ -11,7 +11,11 @@
  *      mechanism ladder with configurable therapeutic inertia, glucocorticoid bridging (and
  *      persistence), tapering in sustained remission, re-escalation after flares, adverse events,
  *      and EMA 2023 JAK-inhibitor caution for at-risk patients;
- *   5. measurements observed from the latent state with noise, and notes written from them.
+ *   5. measurements observed from the latent state with noise, and notes written from them;
+ *   6. a safety and prevention process (rules R9–R12): screening and vaccinations around advanced
+ *      therapy, pregnancy plans and the clinician's response, JAK inhibitor choice despite risk
+ *      factors. It draws from its own random stream, so it changes a patient's course only through
+ *      the treatment decisions it causes.
  *
  * Ground-truth labels are computed from the latent state and the true process, never from the
  * rules engine, so evaluation measures the rules instead of restating them. Archetypes change
@@ -21,6 +25,7 @@
 import { computeDas28Crp, computeCdai } from '@/clinical/scores';
 import { loadSyntheticConfig, loadDrugMonitoring, type SyntheticCohortConfig, type DrugMonitoringConfig } from '@/clinical/config-loader';
 import { writeNote, type NoteVisit } from '@/clinical/synthetic/notes';
+import { JAK_INHIBITORS, REPRO_STATUS, SCREENING, TERIFLUNOMIDE } from '@/clinical/safety';
 import { CARE_TEAM, type Archetype, type DrugClass, type GroundTruthLabel, type GroundTruthNoteFact, type PatientTimelineSnapshot, type TimelineAppointment, type TimelineEncounter, type TimelineMedication, type TimelineNote, type TimelineObservation } from '@/clinical/types';
 
 const DAY = 86_400_000;
@@ -118,11 +123,11 @@ export function simulateCohort(opts: SimulateOptions = {}): PatientTimelineSnaps
   const seed = opts.seed ?? cfg.default_seed;
   const ref = opts.referenceDate ?? new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
   const out: PatientTimelineSnapshot[] = [];
-  for (let i = 1; i <= size; i++) out.push(simulatePatient(i, mulberry32(seed * 31 + i * 7919), cfg, mon, ref));
+  for (let i = 1; i <= size; i++) out.push(simulatePatient(i, mulberry32(seed * 31 + i * 7919), cfg, mon, ref, mulberry32(seed * 131 + i * 104729 + 17)));
   return out;
 }
 
-function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mon: DrugMonitoringConfig, ref: Date): PatientTimelineSnapshot {
+function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mon: DrugMonitoringConfig, ref: Date, srng: Rng): PatientTimelineSnapshot {
   const sid = `SYN-RA-${String(index).padStart(4, '0')}`;
   const D = cfg.disease;
   const C = cfg.clinic;
@@ -177,6 +182,19 @@ function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mo
   const tapers: { date: string; drug: string; flareWithin12m: 0 | 1 | null }[] = [];
   const taperReview = new Map<string, Date>();
   let measuredRemSince: Date | null = null;
+
+  // Safety and prevention state (R9–R12). `*True` is what happened; the record is what was written down.
+  const S = cfg.safety;
+  /** Per advanced-therapy course: when screening was truly done (null: not done). */
+  const courses = new Map<string, { start: Date; screenedAt: Date | null; recorded: boolean }>();
+  let lastScreen: { at: Date; recorded: boolean } | null = null;
+  const vacc = { pneumoTrue: null as Date | null, pneumoRec: false, zosterTrue: null as Date | null, zosterRec: false };
+  type Repro = 'planning_pregnancy' | 'pregnant' | 'not_planning';
+  let repro: { status: Repro; next: Date | null; then: Repro | null } | null = null;
+  let reproRecorded: Repro | null = null;
+  let pendingTeratogenReview = false;
+  const teratogenStopped = new Map<string, Date>();
+  let lefEliminatedAt: Date | null = null;
   /** Weekly latent activity, most recent last (26 weeks): R3/R4 truth is about sustained state, not one week. */
   const recentLatent: number[] = [];
   /** Activity at a treatment change: the mean of the last 4 weeks (labels v2), not one weekly value. */
@@ -209,6 +227,7 @@ function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mo
     active.set(drug, { drug, stmt, level: 0, tapered: false, started: at, response: resp });
     tried.add(drug);
     if (DRUGS[drug]!.cls !== 'glucocorticoid') { lastChange = at; latentAtChange = activityNow(); }
+    if (DRUGS[drug]!.cls === 'bDMARD' || DRUGS[drug]!.cls === 'tsDMARD') onAdvancedStart(drug, at);
   };
   const stop = (drug: string, at: Date, reason: string) => {
     const a = active.get(drug);
@@ -269,6 +288,9 @@ function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mo
   const obs = (at: Date, category: TimelineObservation['category'], code: string, value: number, unit: string, encounterId: string | null, refRange?: [number, number], source = 'synthetic_ehr') => {
     observations.push({ id: `${sid}-OBS-${++obsN}`, encounterId, observedAt: at.toISOString(), category, code, valueNum: value, unit, refLow: refRange?.[0] ?? null, refHigh: refRange?.[1] ?? null, source, provenance: 'structured_record' });
   };
+  const tobs = (at: Date, category: TimelineObservation['category'], code: string, valueText: string, encounterId: string | null, source = 'synthetic_ehr') => {
+    observations.push({ id: `${sid}-OBS-${++obsN}`, encounterId, observedAt: at.toISOString(), category, code, valueNum: null, valueText, unit: null, refLow: null, refHigh: null, source, provenance: 'structured_record' });
+  };
   const RR = cfg.labs.reference_ranges;
   const drawLabs = (at: Date, activity: number, encounterId: string | null, aeAlt = false) => {
     const female = sex === 'female';
@@ -293,6 +315,78 @@ function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mo
     const ivs = dmardsOn().map((a) => mon.drugs[a.drug]?.interval_days).filter((x): x is number => typeof x === 'number');
     return ivs.length ? Math.min(...ivs) : null;
   };
+
+  // ------------------------------------------------ safety and prevention process
+  const recordScreening = (at: Date, encounterId: string | null) => {
+    for (const code of Object.keys(SCREENING)) tobs(at, 'screening', code, 'negative', encounterId, 'synthetic_lab_export');
+  };
+  const zosterIndicated = (at: Date) => [...active.keys()].some((d) => JAKI.includes(d)) || ageAt(at) >= S.zoster_min_age;
+  /** Screening and vaccinations when an advanced therapy starts. */
+  function onAdvancedStart(drug: string, at: Date) {
+    const course = { start: at, screenedAt: null as Date | null, recorded: false };
+    if (lastScreen && days(lastScreen.at, at) <= 180) Object.assign(course, { screenedAt: lastScreen.at, recorded: lastScreen.recorded });
+    else {
+      const r = srng();
+      const when = addDays(at, -between(srng, [7, 45]));
+      when.setUTCHours(6, 30, 0, 0);
+      if (r < S.screening_documented_share) { recordScreening(when, null); Object.assign(course, { screenedAt: when, recorded: true }); lastScreen = { at: when, recorded: true }; }
+      else if (r < S.screening_documented_share + S.screening_external_share) { course.screenedAt = when; lastScreen = { at: when, recorded: false }; }
+    }
+    courses.set(drug, course);
+    const give = (kind: 'pneumo' | 'zoster', share: number) => {
+      if (vacc[`${kind}True`]) return;
+      const r = srng();
+      if (r < share) { vacc[`${kind}True`] = at; vacc[`${kind}Rec`] = true; tobs(at, 'immunization', kind === 'pneumo' ? 'VACC-PNEUMO' : 'VACC-ZOSTER', 'given', null); }
+      else if (r < share + S.vaccine_external_share) vacc[`${kind}True`] = at;
+    };
+    give('pneumo', S.pneumo_at_advanced_start_share);
+    if (JAKI.includes(drug) || ageAt(at) >= S.zoster_min_age) give('zoster', S.zoster_at_start_share);
+  }
+  /** Stop drugs contraindicated in pregnancy and start compatible ones (the clinician's response to a pregnancy plan). */
+  function switchForPregnancy(at: Date): NoteVisit['change'] {
+    let change: NoteVisit['change'] = null;
+    const stopped = [...active.keys()].filter((d) => d in S.teratogen_washout_days);
+    for (const d of stopped) {
+      stop(d, at, 'pregnancy planning');
+      teratogenStopped.set(d, at);
+      if (d === 'leflunomide' && srng() < S.leflunomide_elimination_share) {
+        for (const wk of [3, 5]) { const l = addDays(at, wk * 7); l.setUTCHours(6, 40, 0, 0); obs(l, 'drug_level', TERIFLUNOMIDE, 0.01, 'mg/L', null, undefined, 'synthetic_lab_export'); }
+        lefEliminatedAt = addDays(at, 35);
+      }
+    }
+    if (stopped.some((d) => d === 'methotrexate' || d === 'leflunomide') && !active.has('sulfasalazine')) {
+      start('sulfasalazine', at, 'pregnancy-compatible csDMARD');
+      if (!active.has('hydroxychloroquine')) start('hydroxychloroquine', at, 'pregnancy-compatible csDMARD');
+      change = { kind: 'switch', drug: 'sulfasalazine', detail: '+ hydroxychloroquine (pregnancy planning)' };
+    }
+    if (stopped.some((d) => JAKI.includes(d)) && !advanced()) {
+      const next = ['certolizumab', ...TNFI].find((d) => !tried.has(d));
+      if (next) { start(next, at, 'pregnancy-compatible advanced therapy'); change = { kind: 'switch', drug: next, detail: `${DRUGS[next]!.full[0]!.dose} mg ${DRUGS[next]!.full[0]!.freq} (pregnancy planning)` }; }
+    }
+    pendingTeratogenReview = false;
+    return change;
+  }
+  /** Safety work at a doctor's visit: catch-up documentation, pregnancy plans, status updates. */
+  function safetyAtVisit(at: Date, encId: string, isFirst: boolean): NoteVisit['change'] {
+    let change: NoteVisit['change'] = null;
+    if (isFirst && srng() < S.pneumo_at_diagnosis_share) { vacc.pneumoTrue = at; vacc.pneumoRec = true; tobs(at, 'immunization', 'VACC-PNEUMO', 'given', encId); }
+    for (const c of courses.values()) {
+      if (!c.recorded && active.size && srng() < S.screening_catch_up_per_visit) { const when = c.screenedAt ?? at; recordScreening(when, c.screenedAt ? null : encId); c.screenedAt = when; c.recorded = true; lastScreen = { at: when, recorded: true }; }
+    }
+    if (advanced()) {
+      if (!vacc.pneumoRec && srng() < S.vaccine_catch_up_per_visit) { vacc.pneumoTrue ??= at; vacc.pneumoRec = true; tobs(vacc.pneumoTrue, 'immunization', 'VACC-PNEUMO', 'given', vacc.pneumoTrue === at ? encId : null); }
+      if (zosterIndicated(at) && !vacc.zosterRec && srng() < S.vaccine_catch_up_per_visit) { vacc.zosterTrue ??= at; vacc.zosterRec = true; tobs(vacc.zosterTrue, 'immunization', 'VACC-ZOSTER', 'given', vacc.zosterTrue === at ? encId : null); }
+    }
+    const age = ageAt(at);
+    if (sex === 'female' && !repro && age >= S.pregnancy_plan_age[0] && age <= S.pregnancy_plan_age[1] && srng() < S.pregnancy_plan_per_visit) {
+      const pregnant = srng() < S.pregnancy_share;
+      repro = { status: 'planning_pregnancy', next: addDays(at, between(srng, [S.planning_months[0] * 30, S.planning_months[1] * 30])), then: pregnant ? 'pregnant' : 'not_planning' };
+      pendingTeratogenReview = [...active.keys()].some((d) => d in S.teratogen_washout_days);
+      if (pendingTeratogenReview && srng() < S.teratogen_review_at_plan_share) change = switchForPregnancy(at);
+    } else if (pendingTeratogenReview && repro && repro.status !== 'not_planning' && srng() < S.teratogen_review_next_visit_share) change = switchForPregnancy(at);
+    if (repro && repro.status !== reproRecorded) { tobs(at, 'reproductive', REPRO_STATUS, repro.status, encId); reproRecorded = repro.status; }
+    return change;
+  }
 
   // Visits
   let cursor = new Date(diagnosis);
@@ -424,6 +518,7 @@ function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mo
         }
       }
     }
+    if (prescriber) { const sc = safetyAtVisit(at, encId, isFirst); change ??= sc; }
     if (change && !['gc_bridge', 'gc_stop', 'gc_taper', 'none'].includes(change.kind)) { dasAtChange = m; aboveTargetVisits = 0; }
     if (prescriber && change === null && aeHere && advanced() && JAKI.includes(advanced()!.drug)) {
       adverseEvent = 'herpes zoster';
@@ -467,7 +562,7 @@ function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mo
     gc = null;
   }
   function nextAdvanced(): string | null {
-    const avoidJak = C.jak_avoid_if_risk && jakRisk();
+    const avoidJak = C.jak_avoid_if_risk && jakRisk() && !(srng() < S.jak_risk_override_share);
     const tnfi = TNFI.filter((d) => !tried.has(d));
     const other = OTHER_BIO.filter((d) => !tried.has(d));
     const jak = avoidJak ? [] : JAKI.filter((d) => !tried.has(d));
@@ -573,6 +668,26 @@ function simulatePatient(index: number, rng: Rng, cfg: SyntheticCohortConfig, mo
     track('R6', 'safety_labs_overdue', overdue, t, 'Safety labs not drawn within the monitoring interval of a current drug');
     track('R7', 'flare_after_taper', !!lastTaper?.flareAt && days(lastTaper.date, t) <= 365, t, 'Latent flare within 180 days after a dose reduction of advanced therapy');
     track('R8', 'followup_gap', !!lastActivityVisit && days(lastActivityVisit, t) > 210, t, 'No disease-activity assessment for more than 7 months');
+
+    // Safety truth (R9–R12): what was done, not what was written down.
+    if (repro?.next && t >= repro.next) {
+      repro = repro.then === 'pregnant' ? { status: 'pregnant', next: addDays(t, S.pregnancy_months * 30), then: 'not_planning' } : { status: 'not_planning', next: null, then: null };
+    }
+    const advNow = advanced();
+    const course = advNow ? courses.get(advNow.drug) : undefined;
+    const sinceStart = advNow ? days(advNow.started, t) : -1;
+    track('R9', 'screening_not_done', !!course && sinceStart >= 14 && sinceStart <= 365 && (!course.screenedAt || course.screenedAt > t), t, 'Advanced therapy started without TB and hepatitis screening (truly not done, not only not recorded)');
+    const exposed = Object.entries(S.teratogen_washout_days).some(([d, w]) => {
+      if (active.has(d)) return true;
+      const stoppedAt = teratogenStopped.get(d);
+      if (!stoppedAt || days(stoppedAt, t) > w) return false;
+      return !(d === 'leflunomide' && lefEliminatedAt && lefEliminatedAt <= t);
+    });
+    track('R10', 'teratogen_pregnancy_plan', !!repro && repro.status !== 'not_planning' && exposed, t, 'Pregnancy planned or ongoing while exposed to a drug contraindicated in pregnancy (on it, or within its washout)');
+    const zNeed = !!advNow && (JAKI.includes(advNow.drug) || ageAt(t) >= S.zoster_min_age);
+    track('R11', 'vaccination_gap', !!advNow && sinceStart >= 30 && (!vacc.pneumoTrue || (zNeed && !vacc.zosterTrue)), t, 'On advanced therapy without pneumococcal (or, when indicated, zoster) vaccination');
+    const jakOn = [...active.keys()].some((d) => JAK_INHIBITORS.includes(d));
+    track('R12', 'jak_risk', jakOn && (ageAt(t) >= 65 || smoker || comorbidities.includes('cardiovascular_disease') || comorbidities.includes('prior_malignancy')), t, 'On a JAK inhibitor with an EMA 2023 risk factor');
 
     cursor = new Date(t.getTime() + WEEK);
     week++;

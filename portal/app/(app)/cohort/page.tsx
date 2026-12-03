@@ -52,7 +52,7 @@ export default async function Cohort() {
   const drugsR4 = new Map<string, number>();
   for (const f of r4) { const d = String((f.computedValues as { drug?: string }).drug ?? 'other'); drugsR4.set(d, (drugsR4.get(d) ?? 0) + 1); }
   const months = (r4.reduce((s, f) => s + Number((f.computedValues as { remissionMonths?: number }).remissionMonths ?? 0), 0) / Math.max(1, r4.length)).toFixed(1);
-  const rules = ['R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'];
+  const rules = ['R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12'];
 
   return (
     <>

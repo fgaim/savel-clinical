@@ -4,12 +4,12 @@
 
 ruleset:
   id: ra-longitudinal-monitoring
-  version: "1.2.0-draft"
+  version: "1.3.0-draft"
   validation_status: draft_requires_clinical_validation
   disease: rheumatoid_arthritis
-  last_updated: "2026-11-29"
+  last_updated: "2026-12-03"
   note: "Default cut-offs follow published EULAR/ACR concepts and MUST be validated by a clinical rheumatology expert before any real-world use."
-  change_note: "R2 adds a second basis: disease above target at a treatment change and no follow-up assessment 90 days later prompts a response assessment (EULAR treat-to-target: assess within 3 months). A measured follow-up must now be a visit after the change window, not a second baseline reading, and the flag's onset is that visit."
+  change_note: "Adds four safety rules from EMA product information and EULAR recommendations: R9 pre-treatment screening (TB, hepatitis B and C) not documented for a biologic or JAK inhibitor started in the past year; R10 a drug contraindicated in pregnancy (or within its washout) with documented pregnancy plans or pregnancy; R11 pneumococcal or zoster vaccination not documented on advanced therapy; R12 a JAK inhibitor in a patient with an EMA 2023 risk factor (age 65 or over, smoking, cardiovascular disease, prior malignancy). R1–R8 are unchanged."
 
 rules:
   - id: R1
@@ -143,3 +143,78 @@ rules:
     windows:
       max_gap_days: 210
     prompt_template: "Missing follow-up data: {{days}} days since last structured disease-activity score."
+
+  - id: R9
+    version: "1.0.0-draft"
+    name: "Pre-treatment screening not documented"
+    validation_status: draft_requires_clinical_validation
+    severity: RED
+    description: "A bDMARD or tsDMARD started in the past year with no documented TB screen (IGRA) or hepatitis B and C serology (HBsAg, anti-HBc, anti-HCV) from 6 months before the start onwards. Checked from 14 days after the start; resolves when the missing results are recorded."
+    citation_key: EMA-SMPC
+    citation_text: "EMA product information, section 4.4, for each biologic and JAK inhibitor: before starting treatment, patients must be evaluated for active and inactive (latent) tuberculosis and tested for hepatitis B infection (rituximab: HBsAg and anti-HBc at minimum). Hepatitis C serology follows common pre-biologic screening practice. The tests per drug and the windows are configurable defaults."
+    windows:
+      screening_before_start_days: 180
+      grace_after_start_days: 14
+      recent_start_days: 365
+    thresholds:
+      required_screens:
+        default: [IGRA, HBSAG, ANTI-HBC, ANTI-HCV]
+        rituximab: [HBSAG, ANTI-HBC, ANTI-HCV]
+    target_drug_classes:
+      - bDMARD
+      - tsDMARD
+    prompt_template: "Pre-treatment screening not documented for {{drug}} (started {{start}}): no {{missing}} on record. Consider completing or documenting screening."
+
+  - id: R10
+    version: "1.0.0-draft"
+    name: "Drug contraindicated in pregnancy, with pregnancy plans"
+    validation_status: draft_requires_clinical_validation
+    severity: RED
+    description: "Documented pregnancy plans or pregnancy while taking a drug contraindicated in pregnancy, or within its washout after stopping: methotrexate 6 months; leflunomide until two teriflunomide levels below 0.02 mg/L (otherwise 2 years); tofacitinib and upadacitinib 4 weeks; baricitinib 1 week."
+    citation_key: EULAR-PREG-2016
+    citation_text: "EMA product information, sections 4.3 and 4.6: methotrexate, leflunomide, tofacitinib, baricitinib and upadacitinib are contraindicated in pregnancy, with contraception during treatment and for the stated period after it (leflunomide: until the active metabolite is below 0.02 mg/L on two measurements at least 14 days apart, or up to 2 years). EULAR points to consider (Götestam Skorpen et al., Ann Rheum Dis 2016): these drugs should be withdrawn before a planned pregnancy. Washout periods are configurable."
+    thresholds:
+      statuses: [planning_pregnancy, pregnant]
+      washout_days:
+        methotrexate: 180
+        leflunomide: 730
+        tofacitinib: 28
+        baricitinib: 7
+        upadacitinib: 28
+      elimination:
+        leflunomide: { code: TERIFLUNOMIDE, below: 0.02, count: 2 }
+    prompt_template: "Consider review of {{drug}} with documented {{status}}: {{drug}} is contraindicated in pregnancy ({{exposure}}; product information washout {{washout}})."
+
+  - id: R11
+    version: "1.0.0-draft"
+    name: "Vaccinations not documented on advanced therapy"
+    validation_status: draft_requires_clinical_validation
+    severity: AMBER
+    description: "On a bDMARD or tsDMARD for at least 30 days with no documented pneumococcal vaccination, or, on a JAK inhibitor or aged 65 or over, no documented recombinant zoster vaccination."
+    citation_key: EULAR-VACC-2019
+    citation_text: "EULAR 2019 update (Furer et al., Ann Rheum Dis 2020): vaccination status should be assessed in patients with autoimmune inflammatory rheumatic diseases, and vaccines given ideally before planned immunosuppression; pneumococcal vaccination is strongly recommended; herpes zoster vaccination may be considered in high-risk patients. JAK inhibitor product information: prophylactic zoster vaccination should be considered. Drug classes and age are configurable defaults."
+    windows:
+      min_days_on_therapy: 30
+    thresholds:
+      zoster_drug_classes: [tsDMARD]
+      zoster_min_age: 65
+    target_drug_classes:
+      - bDMARD
+      - tsDMARD
+    prompt_template: "Consider vaccination review on {{drug}}: no documented {{missing}}."
+
+  - id: R12
+    version: "1.0.0-draft"
+    name: "JAK inhibitor with EMA risk factors"
+    validation_status: draft_requires_clinical_validation
+    severity: AMBER
+    description: "On a JAK inhibitor with a risk factor named in the EMA 2023 referral: age 65 or over, current or past smoking, cardiovascular disease, or prior malignancy. EMA advises use in these patients only if no suitable treatment alternatives are available."
+    citation_key: EMA-JAKI
+    citation_text: "EMA Article 20 referral on Janus kinase inhibitors (2023) and the product information (section 4.4): in patients aged 65 or above, current or past long-time smokers, patients with atherosclerotic cardiovascular disease or other cardiovascular risk factors, and patients with malignancy risk factors, JAK inhibitors should be used only if no suitable treatment alternatives are available. The risk factors checked are configurable."
+    thresholds:
+      min_age: 65
+      smoker: true
+      comorbidities: [cardiovascular_disease, prior_malignancy]
+    target_drug_classes:
+      - tsDMARD
+    prompt_template: "Consider review of {{drug}} against EMA 2023 JAK inhibitor risk factors ({{factors}}): EMA advises use only if no suitable treatment alternatives are available."

@@ -23,7 +23,8 @@ export interface TimelineObservation {
   id: string;
   encounterId?: string | null;
   observedAt: string;
-  category: 'disease_activity' | 'pro' | 'safety_lab';
+  /** screening, immunization, reproductive and drug_level: safety and prevention data (clinical/safety.ts, rules R9–R12). */
+  category: 'disease_activity' | 'pro' | 'safety_lab' | 'screening' | 'immunization' | 'reproductive' | 'drug_level';
   code: string;
   valueNum: number | null;
   valueText?: string | null;
@@ -90,7 +91,7 @@ export interface GroundTruthNoteFact {
  * evaluation measures the rules instead of restating them.
  */
 export interface GroundTruthLabel {
-  ruleId: 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8';
+  ruleId: 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8' | 'R9' | 'R10' | 'R11' | 'R12';
   key: string;
   onsetDate: string;
   endDate: string | null; // null: still true at the reference date

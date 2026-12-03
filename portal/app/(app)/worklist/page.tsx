@@ -57,8 +57,8 @@ export default async function Worklist({ searchParams }: { searchParams: Promise
       <PageHeader title="Worklist" subtitle="Patients flagged for review, most severe and most recent first. Every flag links to the data, rule version and guideline that produced it." icon={ListTodo} />
       {sp.saved && <Toast>{`${sp.n ?? ''} flag${sp.n === '1' ? '' : 's'} ${sp.saved === 'snooze' ? 'snoozed' : 'acknowledged'}.`}</Toast>}
 
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-        {(['R3', 'R7', 'R6', 'R2', 'R4', 'R5', 'R8'] as const).map((r) => (
+      <div className="mb-4 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-12">
+        {(['R3', 'R7', 'R10', 'R9', 'R6', 'R2', 'R4', 'R5', 'R11', 'R12', 'R8'] as const).map((r) => (
           <Link key={r} href={link({ rule: f.rule === r ? undefined : r })} className={`panel p-3 transition-colors hover:border-primary/40 ${f.rule === r ? 'ring-2 ring-primary' : ''}`}>
             <div className="text-[11px] font-semibold text-muted-foreground">{r}</div>
             <div className="mt-0.5 text-xl font-semibold tabular-nums">{ruleCount(r)}</div>

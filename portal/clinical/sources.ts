@@ -4,6 +4,7 @@
  * every event as #e-<id>), a short label and the plain text a verifier can check a claim against.
  */
 import type { PatientTimelineSnapshot, TimelineMedication, TimelineObservation } from '@/clinical/types';
+import { SAFETY_LABEL, safetyValue } from '@/clinical/safety';
 
 export type Source = { id: string; url: string; label: string; text: string; date: string; value?: number | null; code?: string; kind: 'observation' | 'medication' | 'note' | 'flag' | 'questionnaire' | 'guideline' | 'fact' };
 
@@ -11,11 +12,11 @@ const d = (iso: string) => iso.slice(0, 10);
 export const eventUrl = (patientId: string, eventId: string) => `/patients/${patientId}#e-${eventId}`;
 
 const UNIT: Record<string, string> = { score: '', mm: ' mm', 'mg/L': ' mg/L', 'mm/h': ' mm/h', joints: '' };
-const CODE_LABEL: Record<string, string> = { 'DAS28-CRP': 'DAS28-CRP', CDAI: 'CDAI', 'HAQ-DI': 'HAQ-DI', 'PAIN-VAS': 'Pain VAS', 'FATIGUE-VAS': 'Fatigue VAS', TJC28: 'Tender joints (28)', SJC28: 'Swollen joints (28)', CRP: 'CRP', ESR: 'ESR', CBC: 'WBC', HB: 'Haemoglobin', PLT: 'Platelets', ALT: 'ALT', CREATININE: 'Creatinine', PGA: 'Patient global', EGA: 'Evaluator global' };
+const CODE_LABEL: Record<string, string> = { 'DAS28-CRP': 'DAS28-CRP', CDAI: 'CDAI', 'HAQ-DI': 'HAQ-DI', 'PAIN-VAS': 'Pain VAS', 'FATIGUE-VAS': 'Fatigue VAS', TJC28: 'Tender joints (28)', SJC28: 'Swollen joints (28)', CRP: 'CRP', ESR: 'ESR', CBC: 'WBC', HB: 'Haemoglobin', PLT: 'Platelets', ALT: 'ALT', CREATININE: 'Creatinine', PGA: 'Patient global', EGA: 'Evaluator global', ...SAFETY_LABEL };
 export const codeLabel = (code: string) => CODE_LABEL[code] ?? code;
 
 export function observationSource(patientId: string, o: TimelineObservation): Source {
-  const v = o.valueNum ?? o.valueText;
+  const v = o.valueNum ?? safetyValue(o.code, o.valueText).toLowerCase();
   const unit = o.unit ? (UNIT[o.unit] ?? ` ${o.unit}`) : '';
   const flag = o.valueNum !== null && o.refHigh != null && o.valueNum > o.refHigh ? ' (above reference)' : o.valueNum !== null && o.refLow != null && o.valueNum < o.refLow ? ' (below reference)' : '';
   const reported = o.provenance === 'patient_reported' ? ', patient-reported' : '';

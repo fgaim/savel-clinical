@@ -38,7 +38,6 @@ import type { GroundTruthNoteFact, PatientTimelineSnapshot } from '@/clinical/ty
 
 const log = createLogger('eval');
 const DAY = 86_400_000;
-const RULES = ['R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'] as const;
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 const ratio = (n: number, d: number) => (d ? r3(n / d) : null);
 const median = (a: number[]) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2; };
@@ -48,6 +47,8 @@ export type RuleMetric = { ruleId: string; tp: number; fp: number; fn: number; p
 // ------------------------------------------------------------------ rules
 async function evalRules(sampleForLead = 300) {
   const { config, version } = await activeRuleset();
+  // Every rule of the active version except R1 (a category, not a prompt), so a version is scored on its own rules.
+  const RULES = config.rules.map((r) => r.id).filter((id) => id !== 'R1');
   const dm = loadDrugMonitoring();
   const now = new Date();
   const acc = new Map<string, { tp: number; fp: number; fn: number; leads: number[]; episodes: number; detected: number }>(RULES.map((r) => [r, { tp: 0, fp: 0, fn: 0, leads: [], episodes: 0, detected: 0 }]));

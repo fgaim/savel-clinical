@@ -28,6 +28,7 @@ export const ROLE_MATRIX: { area: string; rows: { can: string; min: Role; note?:
     { can: 'Register a patient and edit their details', min: 'NURSE' },
     { can: 'Record an assessment (DAS28-CRP and CDAI are computed from the components)', min: 'NURSE' },
     { can: 'Retract an assessment entered in error, with a reason', min: 'NURSE', note: 'Your own; a rheumatologist can retract any. It stays in the record, struck through' },
+    { can: 'Record screening results, vaccinations, pregnancy status and teriflunomide levels', min: 'NURSE', note: 'Retractable with a reason when entered in the Portal; kept, marked entered in error' },
     { can: 'Invite a patient to the patient portal, or turn their access off', min: 'NURSE' },
     { can: 'Close a record (left monitoring) or reopen it; mark one entered in error', min: 'CLINICIAN', note: 'Records are never deleted to correct them' },
     { can: 'Permanently delete a record marked entered in error', min: 'ADMIN', note: 'Only that state; the audit log keeps that it existed' },
