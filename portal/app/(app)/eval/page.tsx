@@ -54,8 +54,8 @@ export default async function Eval({ searchParams }: { searchParams: Promise<{ q
           </div>
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <Stat label="Rules precision" value={pctOrDash(m.rules.macroPrecision)} hint="macro, R2–R8" icon={ListChecks} />
-            <Stat label="Rules recall" value={pctOrDash(m.rules.macroRecall)} hint="macro, R2–R8" icon={ListChecks} />
+            <Stat label="Rules precision" value={pctOrDash(m.rules.macroPrecision)} hint={`macro, ${m.rules.perRule[0]?.ruleId}–${m.rules.perRule.at(-1)?.ruleId}`} icon={ListChecks} />
+            <Stat label="Rules recall" value={pctOrDash(m.rules.macroRecall)} hint={`macro, ${m.rules.perRule[0]?.ruleId}–${m.rules.perRule.at(-1)?.ruleId}`} icon={ListChecks} />
             <Stat label="Extraction F1" value={pctOrDash(m.extraction.llm?.f1 ?? m.extraction.baseline?.f1)} hint={m.extraction.llm ? `LLM · baseline ${pctOrDash(m.extraction.baseline?.f1)}` : 'baseline'} icon={Quote} />
             <Stat label="Sourced claims" value={pctOrDash(m.summaries.sourceLinkedShare)} hint={`target 100% · ${m.summaries.summaries} briefs`} icon={ShieldCheck} />
             <Stat label="Q&A citations" value={m.qa && m.qa.supported ? `${m.qa.citationCorrect}/${m.qa.supported}` : '—'} hint={m.qa?.skipped ?? (m.qa?.unsupported ? `${m.qa.abstentionCorrect}/${m.qa.unsupported} declined correctly` : '')} icon={MessagesSquare} />
